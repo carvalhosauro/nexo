@@ -506,3 +506,6 @@ export async function featureTimeline(db: Db, featureId: number): Promise<Timeli
     }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number);
 }
+
+export const countQueue = (q: Queue) =>
+  q.approve.length + q.acknowledge.length + q.rationale.length + q.retire.length;

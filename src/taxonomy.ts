@@ -105,6 +105,23 @@ export async function mergeFeatures(
   });
 }
 
+/** A feature by id. When it was merged, the one that took its place. */
+export async function getFeature(db: Db, id: number): Promise<FeatureRef & { areaId: number }> {
+  let next = id;
+  for (;;) {
+    const [row] = await db
+      .select({ f: features, area: areas.name })
+      .from(features)
+      .innerJoin(areas, eq(areas.id, features.areaId))
+      .where(eq(features.id, next));
+    if (!row) throw new DomainError('not_found', 'Feature não encontrada');
+    if (row.f.mergedInto === null) {
+      return { id: row.f.id, name: row.f.name, area: row.area, areaId: row.f.areaId };
+    }
+    next = row.f.mergedInto;
+  }
+}
+
 export type Context = {
   areas: { id: number; name: string }[];
   features: (FeatureRef & { areaId: number; aliases: string[] })[];

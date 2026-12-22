@@ -32,10 +32,7 @@ export async function testDb(): Promise<Db> {
 
 let seq = 0;
 
-export async function makePerson(
-  db: Db,
-  over: { name?: string; email?: string; role?: Role; active?: boolean } = {},
-) {
+export async function makePerson(db: Db, over: Partial<typeof people.$inferInsert> = {}) {
   seq += 1;
   const [row] = await db
     .insert(people)

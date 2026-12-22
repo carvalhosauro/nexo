@@ -4,14 +4,16 @@ import { confirmDevice } from '../auth/device';
 import { admit, authUrl, type Identity, identify } from '../auth/google';
 import { GOOGLE_CERTS, googleKeys } from '../auth/google-jwt';
 import { createSession, endSession, newToken, readSession } from '../auth/sessions';
+import { countQueue, myQueue } from '../decisions/read';
 import { type Actor, DomainError } from '../decisions/types';
 import type { Env } from '../env';
 import type { Deps } from '../http/app';
 import type { Person } from '../people';
+import { document, Layout, makeView, type View } from './layout';
 
-export type WebVars = { Variables: { person: Person; actor: Actor } };
+export type WebVars = { Variables: { person: Person; actor: Actor; view: View } };
 
-const SESSION = 'dt_session';
+export const SESSION = 'dt_session';
 const FLOW = 'dt_oauth';
 
 const cookie = (env: Env, maxAge: number) =>
@@ -27,7 +29,7 @@ const cookie = (env: Env, maxAge: number) =>
 const localPath = (to: string | undefined) => (to && /^\/(?![/\\])[^\\]*$/.test(to) ? to : '/');
 
 export const requireSession =
-  ({ db }: Deps): MiddlewareHandler<WebVars> =>
+  ({ db, env }: Deps): MiddlewareHandler<WebVars> =>
   async (c, next) => {
     const session = await readSession(db, getCookie(c, SESSION) ?? '');
     if (session?.kind !== 'web') {
@@ -38,6 +40,8 @@ export const requireSession =
     const { person } = session;
     c.set('person', person);
     c.set('actor', { personId: person.id, role: person.role, via: 'web' });
+    const waiting = c.req.method === 'GET' ? countQueue(await myQueue(db, person.id)) : 0;
+    c.set('view', makeView(c, { person, timezone: env.timezone, waiting }));
     return next();
   };
 
@@ -55,19 +59,31 @@ export function authRoutes(deps: Deps): Hono {
 
   app.get('/login', (c) => {
     const to = localPath(c.req.query('to'));
+    const view = makeView(c, { timezone: env.timezone });
+    const { t } = view;
     return c.html(
-      <main>
-        <h1>Decision Tracker</h1>
-        {env.devLogin ? (
-          <form method="post" action="/auth/dev">
-            <input type="hidden" name="to" value={to} />
-            <input type="email" name="email" required aria-label="E-mail" />
-            <button type="submit">Entrar</button>
-          </form>
-        ) : (
-          <a href={`/auth/google?to=${encodeURIComponent(to)}`}>Entrar com Google</a>
-        )}
-      </main>,
+      document(
+        <Layout view={view} title={t('login.title')}>
+          <h1>{t('login.title')}</h1>
+          {env.devLogin ? (
+            <form class="narrow" method="post" action="/auth/dev">
+              <p>{t('login.dev')}</p>
+              <input type="hidden" name="to" value={to} />
+              <label class="field">
+                <span>{t('login.email')}</span>
+                <input type="email" name="email" required autocomplete="email" />
+              </label>
+              <button type="submit">{t('login.title')}</button>
+            </form>
+          ) : (
+            <p>
+              <a class="button" href={`/auth/google?to=${encodeURIComponent(to)}`}>
+                {t('login.google')}
+              </a>
+            </p>
+          )}
+        </Layout>,
+      ),
     );
   });
 
@@ -105,24 +121,41 @@ export function authRoutes(deps: Deps): Hono {
   device.use(requireSession(deps));
   device.get('/', (c) => {
     const code = (c.req.query('code') ?? '').slice(0, 20);
+    const view = c.get('view');
+    const { t } = view;
     return c.html(
-      <main>
-        <h1>Conectar o Claude</h1>
-        <p>
-          Confirme apenas se você acabou de pedir para conectar e o código é o mesmo que o Claude
-          mostrou.
-        </p>
-        <form method="post" action="/device">
-          <input name="code" value={code} required aria-label="Código" />
-          <button type="submit">Conectar</button>
-        </form>
-      </main>,
+      document(
+        <Layout view={view} title={t('device.title')}>
+          <h1>{t('device.title')}</h1>
+          <p>{t('device.warning')}</p>
+          <form class="narrow" method="post" action="/device">
+            <label class="field">
+              <span>{t('device.code')}</span>
+              <input
+                name="code"
+                value={code}
+                required
+                autocomplete="off"
+                autocapitalize="characters"
+              />
+            </label>
+            <button type="submit">{t('device.connect')}</button>
+          </form>
+        </Layout>,
+      ),
     );
   });
   device.post('/', async (c) => {
     const form = await c.req.parseBody();
     await confirmDevice(db, String(form.code), c.get('person').id);
-    return c.html(<main>Pronto. Volte para o Claude.</main>);
+    const view = c.get('view');
+    return c.html(
+      document(
+        <Layout view={view} title={view.t('device.title')}>
+          <h1>{view.t('device.done')}</h1>
+        </Layout>,
+      ),
+    );
   });
   app.route('/device', device);
   return app;

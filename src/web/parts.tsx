@@ -1,0 +1,100 @@
+import type { DecisionSummary } from '../decisions/read';
+import type { Status } from '../decisions/types';
+import type { View } from './layout';
+
+export function StatusBadge({ view, status }: { view: View; status: Status }) {
+  return <span class={`status ${status}`}>{view.t(`status.${status}`)}</span>;
+}
+
+/** One line of a list of decisions. */
+export function DecisionCard({
+  view,
+  d,
+  note,
+}: {
+  view: View;
+  d: DecisionSummary;
+  note?: string | undefined;
+}) {
+  return (
+    <li class="row">
+      <div class="row-head">
+        <span class="number">D-{d.number}</span>
+        <a class="row-title" href={`/d/${d.number}`}>
+          {d.title}
+        </a>
+        <StatusBadge view={view} status={d.status} />
+      </div>
+      {d.choice && <p class="row-choice">{d.choice}</p>}
+      <p class="meta">
+        <a href={`/f/${d.featureId}`}>
+          {d.area} › {d.feature}
+        </a>
+        {d.currentNumber !== d.number && (
+          <span>
+            {view.t('feature.replacedBy')} <a href={`/d/${d.currentNumber}`}>D-{d.currentNumber}</a>
+          </span>
+        )}
+        {note && <span>{note}</span>}
+      </p>
+    </li>
+  );
+}
+
+/** Text as people typed it, keeping their line breaks. */
+export const Prose = ({ children }: { children: string }) => <div class="prose">{children}</div>;
+
+/** A link only when the address is a web one. */
+export function SafeLink({ url, children }: { url: string | null; children?: unknown }) {
+  return url && /^https?:\/\//i.test(url) ? (
+    <a href={url} rel="noreferrer noopener" target="_blank">
+      {children ?? url}
+    </a>
+  ) : (
+    <>{children ?? url}</>
+  );
+}
+
+export function day(view: View, date: Date): string {
+  return new Intl.DateTimeFormat(view.lang, {
+    dateStyle: 'medium',
+    timeZone: view.timezone,
+  }).format(date);
+}
+
+/** A calendar date typed by someone: no time zone applies. */
+export function calendar(view: View, date: string, precision: 'day' | 'month'): string {
+  const options: Intl.DateTimeFormatOptions =
+    precision === 'month' ? { month: 'long', year: 'numeric' } : { dateStyle: 'medium' };
+  return new Intl.DateTimeFormat(view.lang, { ...options, timeZone: 'UTC' }).format(
+    new Date(`${date}T12:00:00Z`),
+  );
+}
+
+export function Select({
+  name,
+  label,
+  value,
+  options,
+  empty,
+}: {
+  name: string;
+  label: string;
+  value?: string | number | undefined;
+  options: { value: string | number; label: string }[];
+  empty?: string;
+}) {
+  return (
+    <label class="field">
+      <span>{label}</span>
+      <select name={name}>
+        {empty !== undefined && <option value="">{empty}</option>}
+        {options.map((o) => (
+          <option value={o.value} selected={String(o.value) === String(value ?? '')}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}

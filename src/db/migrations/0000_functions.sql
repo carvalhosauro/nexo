@@ -14,11 +14,13 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
 AS $$ SELECT regexp_replace(public.dt_unaccent(value), '(oes|aes|aos)\M', 'ao', 'gi') $$;
 --> statement-breakpoint
 -- Both forms are indexed: the stemmer needs accents, people often skip them.
+-- Angle brackets go away first, or the parser drops what looks like markup.
 CREATE FUNCTION dt_vector(value text) RETURNS tsvector
 LANGUAGE sql IMMUTABLE PARALLEL SAFE
 AS $$
-  SELECT to_tsvector('pg_catalog.portuguese', coalesce(value, ''))
-      || to_tsvector('pg_catalog.portuguese', public.dt_fold(coalesce(value, '')))
+  SELECT to_tsvector('pg_catalog.portuguese', plain)
+      || to_tsvector('pg_catalog.portuguese', public.dt_fold(plain))
+  FROM (SELECT translate(coalesce(value, ''), '<>', '  ')) AS v(plain)
 $$;
 --> statement-breakpoint
 CREATE FUNCTION dt_query(value text) RETURNS tsquery
