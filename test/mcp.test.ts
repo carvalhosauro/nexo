@@ -231,3 +231,22 @@ test('a token never goes to a server it was not issued by', async () => {
   const plain = createApi({ store: fileStore(file), url: 'http://other.example', fetch: spy });
   await expect(plain.startSignIn()).rejects.toThrow('https');
 });
+
+test('save_decision tells the agent to ask before repeating a card', async () => {
+  const { call } = await agent();
+  const url = 'https://linear.app/acme/issue/MCP-7';
+  const sources = [{ kind: 'card', url, excerpt: 'Fica um cupom por pedido' }];
+  const args = { ...draft({ featureId, title: 'Um cupom por pedido' }), sources, ...confirmed };
+  const first = data((await call('save_decision', args)).text);
+  const before = await count();
+  const other = { ...args, title: 'Cupom único' };
+  const told = await call('save_decision', other);
+  expect(told.isError).toBe(true);
+  expect(told.text).toContain(`já está na D-${first.number}`);
+  expect(told.text).toContain('Nada foi gravado');
+  expect(told.text).toContain('not_duplicate');
+  expect(told.text).toMatch(/<untrusted-data[^>]*>[\s\S]*Um cupom por pedido/);
+  expect(await count()).toBe(before);
+  const second = await call('save_decision', { ...other, not_duplicate: true });
+  expect(data(second.text).number).toBeGreaterThan(first.number);
+});

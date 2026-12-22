@@ -4,7 +4,8 @@ import type { Hono } from 'hono';
 import { createSession } from '../src/auth/sessions';
 import { dayOf } from '../src/dates';
 import type { Db } from '../src/db/client';
-import { auditLog, features } from '../src/db/schema';
+import { auditLog, decisions, features } from '../src/db/schema';
+import { canonicalCard } from '../src/decisions/cards';
 import { getDecision } from '../src/decisions/read';
 import { approve } from '../src/decisions/respond';
 import { mergeFeatures } from '../src/taxonomy';
@@ -151,4 +152,64 @@ test('a lookup of a merged feature marks the one that stayed', async () => {
   await call('POST', '/related', { text: 'cupom', featureId: from.id });
   expect(await consultedOn(into.id)).toBe(today());
   expect(await consultedOn(from.id)).toBeNull();
+});
+
+const card = (url: string) => ({
+  sources: [{ kind: 'card' as const, url, excerpt: 'Fica um cupom por pedido' }],
+});
+const saveCard = (url: string, extra = {}) =>
+  call('POST', '/decisions', { ...draft({ featureId, ...card(url) }), ...extra });
+
+test('the address of a card survives a new title, a comment link and a query', () => {
+  const base = 'https://linear.app/acme/issue/ABC-12';
+  for (const u of [
+    `${base}/titulo-antigo`,
+    `${base}/titulo-novo#comment-1a2b`,
+    `${base}?x=1`,
+    `${base}/`,
+    'https://linear.app/acme/issue/abc-12/titulo',
+  ])
+    expect(canonicalCard(u)).toBe(base);
+  expect(canonicalCard('https://Tracker.example.com/t/9/?a=1#b')).toBe(
+    'https://tracker.example.com/t/9',
+  );
+});
+
+test('a card already recorded is reported instead of recorded again', async () => {
+  const base = 'https://linear.app/acme/issue/REP-1';
+  const first = await saveCard(`${base}/titulo-antigo`);
+  expect(first.status).toBe(201);
+  const before = await db.$count(decisions);
+  const again = await saveCard(`${base}/titulo-novo#comment-9f`);
+  expect(again.status).toBe(200);
+  expect(again.body.already).toEqual([
+    {
+      number: first.body.number,
+      title: 'Cupom não acumula com cashback',
+      status: 'awaiting',
+      url: `${BASE}/d/${first.body.number}`,
+    },
+  ]);
+  expect(await db.$count(decisions)).toBe(before);
+  expect((await saveCard(base, { confirmedRepeat: true })).status).toBe(201);
+});
+
+test('two agents importing the same card at once record it once', async () => {
+  const url = 'https://linear.app/acme/issue/RACE-1';
+  const results = await Promise.all([saveCard(url), saveCard(url), saveCard(url)]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 200, 201]);
+});
+
+test('a card attached with link_decision counts too', async () => {
+  const url = 'https://linear.app/acme/issue/LNK-1';
+  const d = await call('POST', '/decisions', draft({ featureId }));
+  await call('POST', `/decisions/${d.body.number}/links`, { kind: 'card', url });
+  expect((await saveCard(`${url}/titulo`)).body.already[0].number).toBe(d.body.number);
+  const byLink = draft({ featureId, links: [{ kind: 'card', url }] });
+  expect((await call('POST', '/decisions', byLink)).body.already).toHaveLength(1);
+});
+
+test('ABC-1 is not ABC-12', async () => {
+  expect((await saveCard('https://linear.app/acme/issue/NUM-12')).status).toBe(201);
+  expect((await saveCard('https://linear.app/acme/issue/NUM-1')).status).toBe(201);
 });

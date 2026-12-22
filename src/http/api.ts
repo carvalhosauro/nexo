@@ -7,9 +7,11 @@ import { endSession, readSession } from '../auth/sessions';
 import { dayOf } from '../dates';
 import type { Db } from '../db/client';
 import { idempotencyKeys } from '../db/schema';
+import { decisionsFromCards } from '../decisions/cards';
 import { draftSchema, linkSchema, parse } from '../decisions/draft';
 import { addLink, linkDecisions } from '../decisions/links';
 import { getDecision } from '../decisions/read';
+import { takeTurn } from '../decisions/records';
 import { proposeRevocation, supersede } from '../decisions/retire';
 import { findRelated, searchDecisions } from '../decisions/search';
 import { type Actor, DomainError } from '../decisions/types';
@@ -21,6 +23,8 @@ import { createFeature, listContext, markConsulted } from '../taxonomy';
 type Vars = { Variables: { actor: Actor; person: Person; token: string } };
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
+/** `confirmedRepeat`: the person knows a card of this decision already has another one. */
+const newDecision = draftSchema.extend({ confirmedRepeat: z.boolean().default(false) });
 const base = z.object({ baseRevisionId: id });
 const status = z.enum(['open', 'awaiting', 'contested', 'in_force', 'superseded', 'revoked']);
 const searchSchema = z.object({
@@ -152,9 +156,17 @@ export function apiRoutes({ db, env, embedder }: Deps): Hono<Vars> {
     return c.json(await once(c, db, input, (tx) => createFeature(tx, c.get('actor'), input)));
   });
   app.post('/decisions', async (c) => {
-    const input = parse(draftSchema, await json(c));
-    const run = (tx: Db) => createDecision(tx, c.get('actor'), input);
-    return c.json(withUrl(await once(c, db, input, run)), 201);
+    const input = parse(newDecision, await json(c));
+    const result = await once(c, db, input, (db) =>
+      db.transaction(async (tx) => {
+        // Without taking turns, two agents importing one card at once would both record it.
+        await takeTurn(tx);
+        const already = input.confirmedRepeat ? [] : await decisionsFromCards(tx, input);
+        return already.length ? { already } : createDecision(tx, c.get('actor'), input);
+      }),
+    );
+    if ('already' in result) return c.json({ already: result.already.map(withUrl) });
+    return c.json(withUrl(result), 201);
   });
   app.put('/decisions/:n', async (c) => {
     const n = number(c);

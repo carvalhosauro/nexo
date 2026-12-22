@@ -1,13 +1,32 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { DecisionView } from '../decisions/read';
+import type { Saved } from '../decisions/records';
+import type { Status } from '../decisions/types';
 import { type Api, ApiError } from './api-client';
 import { type Calls, confirmation, draftShape } from './mcp-calls';
 import { reply, untrusted } from './mcp-text';
 
+type Recorded = Saved & { url: string };
+type Existing = { number: number; title: string; status: Status; url: string };
+
 /** Tools that change something. Each one needs the person's confirmation. */
 export function registerWriting(server: McpServer, api: Api, calls: Calls): void {
   const { write, save } = calls;
+
+  /** Records a new decision, unless another one already cites the same card. */
+  async function record(body: object, confirmedRepeat: boolean) {
+    const path = '/decisions';
+    const answer = await api.call<Recorded | { already: Existing[] }>('POST', path, {
+      ...body,
+      confirmedRepeat,
+    });
+    if (!('already' in answer)) return answer;
+    const numbers = answer.already.map((d) => `D-${d.number}`).join(', ');
+    throw new ApiError(
+      `Este card já está na ${numbers}:\n${untrusted(answer.already)}\nMostre à pessoa e pergunte se é a mesma decisão. Só repita com not_duplicate: true se ela disser que é outra.`,
+    );
+  }
 
   server.registerTool(
     'create_feature',
@@ -38,13 +57,19 @@ export function registerWriting(server: McpServer, api: Api, calls: Calls): void
         ...draftShape,
         number: z.number().int().positive().optional(),
         baseRevisionId: z.number().int().positive().optional(),
+        not_duplicate: z
+          .boolean()
+          .default(false)
+          .describe(
+            'true somente depois que a pessoa viu a decisão que já cita o mesmo card e confirmou que esta é outra.',
+          ),
         ...confirmation,
       },
     },
-    ({ number, baseRevisionId, confirmed_by_user, ...args }) =>
+    ({ number, baseRevisionId, not_duplicate, confirmed_by_user, ...args }) =>
       write({ confirmed_by_user }, () =>
         save(args, async (body) => {
-          if (number === undefined) return api.call('POST', '/decisions', body);
+          if (number === undefined) return record(body, not_duplicate);
           if (baseRevisionId === undefined) {
             throw new ApiError('Para corrigir, envie também baseRevisionId, de get_decision.');
           }
