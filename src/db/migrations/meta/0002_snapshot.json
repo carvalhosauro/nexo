@@ -1,6 +1,6 @@
 {
-  "id": "00ac003c-4455-4def-afa9-9fd5ea4d4510",
-  "prevId": "b19be138-eacc-49bb-96ae-79e3d0a163c4",
+  "id": "a16cdfc0-3d70-4e40-9f01-c32cf7f24f3a",
+  "prevId": "fde9c44a-4c7d-4fe3-9575-31aa6c1c7501",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1330,6 +1330,13 @@
             "type": "stored",
             "as": "dt_search(title, choice, rationale, options, premises, sources)"
           }
+        },
+        "redacted_fields": {
+          "name": "redacted_fields",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "embedding": {
           "name": "embedding",

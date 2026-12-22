@@ -124,6 +124,7 @@ export const revisions = pgTable(
     search: tsvector('search').generatedAlwaysAs(
       sql`dt_search(title, choice, rationale, options, premises, sources)`,
     ),
+    redactedFields: jsonb('redacted_fields').$type<string[]>().notNull().default([]),
     embedding: vector('embedding', { dimensions: 384 }),
     embeddingModel: text('embedding_model'),
   },

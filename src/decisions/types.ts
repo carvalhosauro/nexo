@@ -9,3 +9,16 @@ export type Source = {
   url: string | null;
   excerpt: string;
 };
+export type LinkKind = 'pr' | 'card' | 'doc';
+export type PersonRef = { id: number; name: string };
+
+export type ErrorCode = 'not_found' | 'forbidden' | 'stale' | 'invalid';
+
+export class DomainError extends Error {
+  constructor(
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}

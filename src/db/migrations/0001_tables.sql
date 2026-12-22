@@ -159,6 +159,7 @@ CREATE TABLE "revisions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"redacted_at" timestamp with time zone,
 	"search" "tsvector" GENERATED ALWAYS AS (dt_search(title, choice, rationale, options, premises, sources)) STORED,
+	"redacted_fields" jsonb DEFAULT '[]'::jsonb NOT NULL,
 	"embedding" vector(384),
 	"embedding_model" text
 );

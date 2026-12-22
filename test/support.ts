@@ -2,7 +2,8 @@ import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { sql } from 'drizzle-orm';
 import { connect, type Db, migrate } from '../src/db/client';
 import { areas, features, people } from '../src/db/schema';
-import type { Actor, Role, Via } from '../src/decisions/types';
+import type { DraftInput } from '../src/decisions/draft';
+import { type Actor, DomainError, type Role, type Via } from '../src/decisions/types';
 
 let container: ReturnType<PostgreSqlContainer['start']> | undefined;
 let counter = 0;
@@ -63,3 +64,29 @@ export const actorOf = (p: { id: number; role: Role }, via: Via = 'web'): Actor 
   role: p.role,
   via,
 });
+
+export const draft = (over: Partial<DraftInput> & { featureId: number }): DraftInput => ({
+  title: 'Cupom não acumula com cashback',
+  choice: 'Só um dos dois por pedido',
+  rationale: 'Margem negativa em pedidos pequenos',
+  before: null,
+  options: [{ text: 'Acumular com teto', discarded: true, reason: 'Difícil de explicar' }],
+  premises: ['Cashback médio de 8%'],
+  sources: [{ kind: 'meeting', url: null, excerpt: 'se somar os dois, a gente paga para vender' }],
+  decidedBy: null,
+  decidedOn: { date: '2026-03-12', precision: 'day' },
+  approverIds: [],
+  participantIds: [],
+  squad: null,
+  links: [],
+  ...over,
+});
+
+export async function errorCode(run: PromiseLike<unknown>): Promise<string> {
+  try {
+    await run;
+  } catch (e) {
+    return e instanceof DomainError ? e.code : `unexpected: ${(e as Error).message}`;
+  }
+  return 'no error';
+}
