@@ -1,9 +1,9 @@
-# Decision Tracker
+# Nexo
 
 [English](README.md)
 
-Git para decisões de produto. O que foi decidido, como era antes, quem concordou, quando e **por quê**,
-para ninguém ter que redescobrir semanas depois da entrega.
+O Nexo guarda a história das decisões de produto do seu time. Consulte o que mudou, quem aprovou
+e **por quê**, mesmo semanas depois da entrega.
 
 - **Registra durante o desenvolvimento.** Um plugin para Claude Code e Claude Desktop consulta as
   decisões antes de o agente mexer numa feature, avisa conflitos e propõe o que registrar.
@@ -16,6 +16,8 @@ para ninguém ter que redescobrir semanas depois da entrega.
 
 Um servidor por organização, hospedado por você. Nenhum modelo de linguagem roda no servidor. A busca
 usa palavras e um pequeno modelo local, então nenhum texto vai para outro serviço.
+
+![Nexo em tema escuro, com decisões e seus estados](docs/images/nexo-dark.png)
 
 ## Experimentar
 
@@ -30,7 +32,9 @@ docker compose -f docker-compose.try.yml up --build
 3. Escolha **Nova decisão**, preencha, marque você mesmo em **Quem aprova** e salve.
 4. Aprove. Ela passa a valer.
 
-A interface segue o idioma do navegador ou a escolha no rodapé: português ou inglês. O primeiro início
+O Nexo detecta o idioma do navegador. Alterne entre português e inglês na tela de entrada ou
+no menu da conta. A preferência da conta tem prioridade após o login. A exportação em Markdown
+usa o idioma da interface e preserva o texto original das decisões. O primeiro início
 baixa o modelo de busca (cerca de 130 MB). Até ele chegar, a busca usa só palavras.
 
 Para apagar tudo: `docker compose -f docker-compose.try.yml down -v`.

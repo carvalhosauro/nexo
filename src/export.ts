@@ -1,9 +1,7 @@
 import { asc, getTableColumns } from 'drizzle-orm';
 import type { Db } from './db/client';
 import * as s from './db/schema';
-import { type Key, t } from './i18n';
-
-const say = (key: Key, vars?: Record<string, string | number>) => t('pt-BR', key, vars);
+import { type Key, type Lang, t } from './i18n';
 
 /** Everything the server knows about decisions. Chat accounts, sessions and vectors stay out. */
 async function readAll(db: Db) {
@@ -79,11 +77,27 @@ const slug = (title: string) =>
     .slice(0, 60)
     .replace(/^-|-$/g, '') || 'sem-titulo';
 
-const day = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/');
 const pathOf = (d: Decision) =>
   `decisoes/D-${d.number}-${slug(d.revisions.at(-1)?.title ?? '')}.md`;
 
-function markdownOf(d: Decision, all: ExportFile): string {
+function exportDates(lang: Lang) {
+  const options = {
+    timeZone: 'UTC',
+    year: 'numeric',
+    month: lang === 'en' ? 'short' : '2-digit',
+  } as const;
+  const month = new Intl.DateTimeFormat(lang, options);
+  const full = new Intl.DateTimeFormat(lang, { ...options, day: '2-digit' });
+  return (iso: string, monthOnly = false) => (monthOnly ? month : full).format(new Date(iso));
+}
+
+function markdownOf(
+  d: Decision,
+  all: ExportFile,
+  lang: Lang,
+  day: ReturnType<typeof exportDates>,
+): string {
+  const say = (key: Key, vars?: Record<string, string | number>) => t(lang, key, vars);
   const nameOf = (id: number | null) => all.people.find((p) => p.id === id)?.name ?? '?';
   const names = (ids: number[]) => ids.map(nameOf).join(', ') || say('decision.noneYet');
   const feature = all.features.find((f) => f.id === d.featureId);
@@ -105,7 +119,7 @@ function markdownOf(d: Decision, all: ExportFile): string {
 
   const version = (r: Revision) => {
     const decided = r.decidedOn
-      ? day(r.decidedOn).slice(r.decidedPrecision === 'month' ? 3 : 0)
+      ? day(r.decidedOn, r.decidedPrecision === 'month')
       : say('form.none');
     const by = r.decidedByPerson
       ? nameOf(r.decidedByPerson)
@@ -186,10 +200,15 @@ function markdownOf(d: Decision, all: ExportFile): string {
 
 export async function exportAll(
   db: Db,
+  lang: Lang = 'pt-BR',
 ): Promise<{ json: ExportFile; markdown: { path: string; body: string }[] }> {
   const json = await readAll(db);
+  const day = exportDates(lang);
   return {
     json,
-    markdown: json.decisions.map((d) => ({ path: pathOf(d), body: markdownOf(d, json) })),
+    markdown: json.decisions.map((d) => ({
+      path: pathOf(d),
+      body: markdownOf(d, json, lang, day),
+    })),
   };
 }

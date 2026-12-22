@@ -9,7 +9,8 @@ import { type Actor, DomainError } from '../decisions/types';
 import type { Env } from '../env';
 import type { Deps } from '../http/app';
 import type { Person } from '../people';
-import { document, Layout, makeView, type View } from './layout';
+import { Icon } from './icon';
+import { asset, Brand, document, LanguageButton, Layout, makeView, type View } from './layout';
 
 export type WebVars = { Variables: { person: Person; actor: Actor; view: View } };
 
@@ -24,6 +25,12 @@ const cookie = (env: Env, maxAge: number) =>
     secure: env.publicUrl.startsWith('https:'),
     maxAge,
   }) as const;
+
+export function rememberLanguage(c: Context, env: Env, value: unknown) {
+  const lang = value === 'en' ? 'en' : 'pt-BR';
+  setCookie(c, 'nexo_lang', lang, cookie(env, 365 * 86_400));
+  return lang;
+}
 
 /** Only paths of this site, so a link cannot send people elsewhere after sign-in. */
 export function localPath(to: string | undefined): string {
@@ -70,27 +77,62 @@ export function authRoutes(deps: Deps): Hono {
     return c.html(
       document(
         <Layout view={view} title={t('login.title')}>
-          <h1>{t('login.title')}</h1>
-          {env.devLogin ? (
-            <form class="narrow" method="post" action="/auth/dev">
-              <p>{t('login.dev')}</p>
+          <div class="login-top">
+            <Brand view={view} />
+            <form method="post" action="/login/lang">
               <input type="hidden" name="to" value={to} />
-              <label class="field">
-                <span>{t('login.email')}</span>
-                <input type="email" name="email" required autocomplete="email" />
-              </label>
-              <button type="submit">{t('login.title')}</button>
+              <LanguageButton view={view} />
             </form>
-          ) : (
-            <p>
+          </div>
+          <section class="login-box">
+            <h1>{t('login.heading')}</h1>
+            <p>{t('login.hint')}</p>
+            {env.devLogin ? (
+              <form method="post" action="/auth/dev">
+                <input type="hidden" name="to" value={to} />
+                <label class="field">
+                  <span>{t('login.email')}</span>
+                  <span class="email-field">
+                    <Icon name="email" />
+                    <input
+                      type="email"
+                      name="email"
+                      required
+                      autocomplete="email"
+                      placeholder={t('login.placeholder')}
+                    />
+                  </span>
+                </label>
+                <button type="submit">
+                  {t('login.title')} <Icon name="arrow" />
+                </button>
+                <small>
+                  <Icon name="dev" />
+                  {t('login.dev')}
+                </small>
+              </form>
+            ) : (
               <a class="button" href={`/auth/google?to=${encodeURIComponent(to)}`}>
-                {t('login.google')}
+                {t('login.google')} <Icon name="arrow" />
               </a>
-            </p>
-          )}
+            )}
+          </section>
+          <div class="login-art">
+            <img src={asset('layers.svg')} width="800" height="600" alt="" />
+            <div>
+              <strong>{t('login.tagline')}</strong>
+              <p>{t('login.context')}</p>
+            </div>
+          </div>
         </Layout>,
       ),
     );
+  });
+
+  app.post('/login/lang', async (c) => {
+    const form = await c.req.parseBody();
+    rememberLanguage(c, env, form.lang);
+    return c.redirect(`/login?to=${encodeURIComponent(localPath(String(form.to ?? '/')))}`);
   });
 
   app.get('/auth/google', (c) => {

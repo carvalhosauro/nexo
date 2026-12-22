@@ -1,9 +1,31 @@
 import type { DecisionSummary } from '../decisions/read';
 import type { Status } from '../decisions/types';
+import { Icon } from './icon';
 import type { View } from './layout';
 
+export function SetupArea({ view }: { view: View }) {
+  const admin = view.person?.role === 'admin';
+  return (
+    <section class="empty">
+      <Icon name="decisions" />
+      <h2>{view.t('search.first')}</h2>
+      <p>{view.t(admin ? 'search.setup' : 'search.askAdmin')}</p>
+      {admin && (
+        <a class="button" href="/admin/areas">
+          {view.t('search.addArea')} <Icon name="arrow" />
+        </a>
+      )}
+    </section>
+  );
+}
+
 export function StatusBadge({ view, status }: { view: View; status: Status }) {
-  return <span class={`status ${status}`}>{view.t(`status.${status}`)}</span>;
+  return (
+    <span class={`status ${status}`}>
+      <Icon name={status} />
+      {view.t(`status.${status}`)}
+    </span>
+  );
 }
 
 /** One line of a list of decisions. */
@@ -19,17 +41,29 @@ export function DecisionCard({
   action?: unknown;
 }) {
   return (
-    <li class="row">
+    <li class="row decision-row">
       <div class="row-head">
         <span class="number">D-{d.number}</span>
         <a class="row-title" href={`/d/${d.number}`}>
           {d.title}
         </a>
         <StatusBadge view={view} status={d.status} />
+        <button
+          type="button"
+          class="row-actions"
+          data-tip={view.t('row.actions', { n: d.number })}
+          aria-label={view.t('row.actions', { n: d.number })}
+          aria-expanded="false"
+          aria-controls="row-menu"
+          hidden
+        >
+          <Icon name="more" />
+        </button>
       </div>
       {d.choice && <p class="row-choice">{d.choice}</p>}
       <p class="meta">
-        <a href={`/f/${d.featureId}`}>
+        <a class="feature-link" href={`/f/${d.featureId}`}>
+          <Icon name="feature" />
           {d.area} › {d.feature}
         </a>
         {d.currentNumber !== d.number && (
@@ -41,6 +75,73 @@ export function DecisionCard({
         {action}
       </p>
     </li>
+  );
+}
+
+export function RowMenu({ view }: { view: View }) {
+  const { t } = view;
+  return (
+    <div class="floating" id="row-menu" popover="auto" hidden>
+      <button type="button" data-success={t('row.copied')} data-error={t('row.copyFailed')}>
+        <Icon name="link" /> {t('row.copy')}
+      </button>
+      <a href={view.path} data-history>
+        <Icon name="history" /> {t('decision.history')}
+      </a>
+      <a href={view.path} target="_blank" rel="noopener">
+        <Icon name="external" /> {t('row.open')}
+      </a>
+    </div>
+  );
+}
+
+/** A shared search field and list, independent of the page's native forms. */
+export function Picker({ view, decisions = false }: { view: View; decisions?: boolean }) {
+  const { t } = view;
+  return (
+    <div
+      id="picker"
+      class={decisions ? 'floating switcher' : 'floating'}
+      popover="auto"
+      hidden
+      data-empty={t(decisions ? 'search.none' : 'picker.empty')}
+      data-create={t('picker.create', { name: '{name}' })}
+      data-new={t('picker.new')}
+      data-loading={t('switch.loading')}
+      data-error={t('switch.error')}
+    >
+      <div class="picker-search">
+        <Icon name="search" />
+        <input
+          role="combobox"
+          aria-label={t(decisions ? 'switch.title' : 'nav.search')}
+          aria-expanded="false"
+          aria-controls="picker-list"
+          aria-autocomplete="list"
+          placeholder={t(decisions ? 'switch.find' : 'picker.search')}
+          autocomplete="off"
+        />
+        <kbd>Esc</kbd>
+      </div>
+      <div
+        id="picker-list"
+        role="listbox"
+        aria-label={t(decisions ? 'switch.title' : 'search.results')}
+      />
+      <p role="status" hidden />
+      <template>
+        {/* biome-ignore lint/a11y/useFocusableInteractive: The input owns focus via aria-activedescendant. */}
+        <div role="option" aria-selected="false">
+          <Icon name="new" />
+          <span>
+            <strong />
+            <small />
+          </span>
+          <Icon name="check" />
+        </div>
+        <Icon name="down" />
+      </template>
+    </div>
   );
 }
 

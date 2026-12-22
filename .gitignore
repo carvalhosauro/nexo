@@ -8,3 +8,4 @@ dist/
 .claude/
 *.log
 .playwright-mcp/
+docs/images/*.webm

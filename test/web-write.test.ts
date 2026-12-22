@@ -423,3 +423,15 @@ test('malformed forms are refused, never a server error', async () => {
     expect([path, status >= 400 && status < 500]).toEqual([path, true]);
   }
 });
+
+test('loss of access, merges and redactions have a confirmation prompt', async () => {
+  const people = await (await asChefe.get('/admin/people')).text();
+  expect(people).toContain('data-confirm="Desativar o acesso de Ana?"');
+  expect(people).toContain('data-confirm="Remover as permissões de administrador de Chefe?"');
+  expect(people).toContain('aria-labelledby="question"');
+  const features = await (await asChefe.get('/admin/features')).text();
+  expect(features).toContain('data-confirm="Mesclar as duas features?');
+  const d = await inForce();
+  const history = await (await asChefe.get(`/d/${d.number}/history`)).text();
+  expect(history).toContain('data-confirm="Ocultar os campos selecionados em definitivo?"');
+});

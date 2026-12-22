@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <title>Nexo</title>
+  <defs>
+    <pattern id="grid" width="128" height="68" patternUnits="userSpaceOnUse" x="16" y="12">
+      <path d="M0 0 128 68M0 68 128 0" stroke="#918ec9" opacity=".14"/>
+      <circle cx="64" cy="34" r="1.6" fill="#9796c1" opacity=".32"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".55" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="field">
+      <ellipse cx="400" cy="293" rx="400" ry="300" fill="url(#fade)"/>
+    </mask>
+    <radialGradient id="halo">
+      <stop stop-color="#7c66ff" stop-opacity=".52"/><stop offset="1" stop-color="#4734cb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="signal">
+      <stop stop-color="#fff"/><stop offset=".1" stop-color="#dad7ff"/><stop offset=".2" stop-color="#997dff" stop-opacity=".85"/><stop offset="1" stop-color="#7453ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="surface" x1=".12" x2=".87" y1=".8" y2=".2">
+      <stop stop-color="#9384fc" stop-opacity=".66"/>
+      <stop offset=".24" stop-color="#5544c3" stop-opacity=".8"/>
+      <stop offset=".55" stop-color="#352a83" stop-opacity=".9"/>
+      <stop offset=".84" stop-color="#6456cf" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#aca7ff"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".2" y2="1">
+      <stop stop-color="#1e1642"/><stop offset=".49" stop-color="#2c225b" stop-opacity=".85"/>
+      <stop offset=".82" stop-color="#473a94" stop-opacity=".5"/><stop offset="1" stop-color="#9385fe" stop-opacity=".54"/>
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#c3bdff"/><stop offset=".04" stop-color="#6b52f2"/>
+      <stop offset=".32" stop-color="#4330b4"/><stop offset=".46" stop-color="#8674ff"/>
+      <stop offset=".5" stop-color="#d8cdff"/><stop offset=".54" stop-color="#836aff"/>
+      <stop offset=".72" stop-color="#4c39d5"/><stop offset=".96" stop-color="#9588fc"/>
+      <stop offset="1" stop-color="#e5e5ff"/>
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#f6f4ff"/><stop offset=".3" stop-color="#998aff"/><stop offset=".5" stop-color="#fff"/>
+      <stop offset=".85" stop-color="#a699ff"/><stop offset="1" stop-color="#f7f6ff"/>
+    </linearGradient>
+    <path id="plate" d="M-176 -13 -25 -94Q0 -107 25 -94L176 -13Q200 0 176 13L25 94Q0 107 -25 94L-176 13Q-200 0 -176 -13Z"/>
+    <path id="bevel" d="M-188 0Q-188 7 -176 13L-25 94Q0 107 25 94L176 13Q188 7 188 0V12Q188 19 176 25L25 106Q0 119 -25 106L-176 25Q-188 19 -188 12Z"/>
+    <path id="highlight" d="M-188 0Q-188 7 -176 13L-25 94Q0 107 25 94L176 13Q188 7 188 0"/>
+    <filter id="blur" x="-.5" y="-1" width="2" height="3">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <g id="base">
+      <use href="#plate" fill="url(#glass)" stroke="#a293ff"/>
+      <use href="#plate" transform="scale(.93)" stroke="#c8baff" opacity=".24"/>
+      <use href="#bevel" fill="url(#rim)" fill-opacity=".48" stroke="#b3a5ff" stroke-opacity=".6"/>
+      <use href="#highlight" stroke="#7154ff" stroke-width="9" filter="url(#blur)"/>
+      <use href="#highlight" stroke="url(#edge)" stroke-width="1.8"/>
+    </g>
+    <g id="point">
+      <circle r="20" fill="url(#signal)"/><circle r="3" fill="#faf9ff"/>
+    </g>
+    <g id="node">
+      <circle r="40" fill="url(#halo)"/>
+      <circle r="26" stroke="#7565bf" stroke-opacity=".45"/>
+      <circle r="21" stroke="#a59aff" fill="#272144"/>
+    </g>
+  </defs>
+  <ellipse cx="400" cy="290" rx="343" ry="278" fill="url(#halo)"/>
+  <g mask="url(#field)">
+    <path fill="url(#grid)" d="M0 0h800v600H0z"/>
+    <g stroke="#a9a0ff" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M16 216 144 284 272 216M528 284 656 216 784 284M464 386 592 454 784 352"/>
+      <path d="M336 386 208 454 16 352M464 182 592 114 720 182M272 318 144 386 16 318M336 182 208 114 16 216M528 318 656 386 784 318" stroke-dasharray="4 5" opacity=".8"/>
+    </g>
+    <use href="#point" x="208" y="250"/><use href="#point" x="592" y="250"/>
+    <use href="#point" x="208" y="454"/><use href="#point" x="592" y="114"/>
+    <use href="#point" x="528" y="420"/><use href="#point" x="144" y="386"/>
+  </g>
+  <g stroke="#c1b6ff" stroke-dasharray="3 6" opacity=".6">
+    <path d="M212 160V406M588 160V406M400 78V184M400 334V522"/>
+  </g>
+  <use href="#base" x="400" y="363"/>
+  <use href="#base" x="400" y="284"/>
+  <g transform="translate(400 205)">
+    <use href="#plate" fill="url(#surface)" stroke="url(#edge)" stroke-width="2"/>
+    <use href="#plate" transform="scale(.944)" stroke="white" stroke-opacity=".2"/>
+    <use href="#bevel" fill="url(#rim)" stroke="url(#edge)"/>
+    <use href="#highlight" stroke="#7b60ff" stroke-width="14" filter="url(#blur)"/>
+    <use href="#highlight" stroke="url(#edge)" stroke-width="2.5"/>
+    <g fill="#fafaff" transform="matrix(2.35 1.25 -2.35 1.25 0 -50)">
+      <path d="M2 34V14L12 4v20L2 34ZM14 4h1.5a4 4 0 0 1 3.4 1.9L26 17.5V36h-1.5a4 4 0 0 1-3.4-1.9L14 22.5ZM28 16 38 6v20L28 36Z"/>
+    </g>
+  </g>
+  <use href="#point" x="212" y="207"/><use href="#point" x="588" y="207"/>
+  <use href="#point" x="400" y="305"/>
+  <g stroke="#e7e3ff" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(144 284)">
+      <use href="#node" stroke="none"/>
+      <path d="M-6 -6V6M-6 6C-6 -1 6 3 6 -6"/>
+      <circle cx="-6" cy="-8" r="2.6"/><circle cx="6" cy="-8" r="2.6"/><circle cx="-6" cy="8" r="2.6"/>
+    </g>
+    <g transform="translate(656 216)">
+      <use href="#node" stroke="none"/>
+      <path d="m-8 0 5 5L8 -6" stroke-width="2.6"/>
+    </g>
+    <g transform="translate(592 454)">
+      <use href="#node" stroke="none"/>
+      <path d="M-10 0a10 10 0 1 0 2-6l-2.5 3M-11 -9v6h6M0 -5v6l4 2"/>
+    </g>
+  </g>
+</svg>

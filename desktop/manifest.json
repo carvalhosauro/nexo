@@ -1,7 +1,7 @@
 {
   "manifest_version": "0.3",
   "name": "decision-tracker",
-  "display_name": "Decision Tracker",
+  "display_name": "Nexo",
   "version": "0.1.0",
   "description": "Look up and record your team's product decisions. Agents propose, people approve.",
   "author": { "name": "Decision Tracker contributors" },
@@ -18,7 +18,7 @@
   "user_config": {
     "server_url": {
       "type": "string",
-      "title": "Server address",
+      "title": "Nexo server address",
       "description": "The address of your team's server, such as https://decisions.example.com",
       "required": true
     }

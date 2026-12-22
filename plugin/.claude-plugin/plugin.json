@@ -1,13 +1,13 @@
 {
   "name": "decision-tracker",
   "version": "0.1.0",
-  "description": "Look up, record and close product decisions while you build. Agents propose, people approve.",
+  "description": "Look up, record and close product decisions with Nexo while you build. Agents propose, people approve.",
   "author": { "name": "Decision Tracker contributors" },
   "license": "MIT",
   "userConfig": {
     "server_url": {
       "type": "string",
-      "title": "Decision Tracker address",
+      "title": "Nexo server address",
       "description": "The address of your team's server, such as https://decisions.example.com",
       "default": ""
     }

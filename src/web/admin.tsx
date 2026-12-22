@@ -77,7 +77,7 @@ export function RedactForm(props: {
           <span>{t('admin.everywhere')}</span>
         </label>
         <Text view={view} name="reason" label="action.reason" value="" required max={2000} />
-        <button type="submit" class="danger">
+        <button type="submit" class="danger" data-confirm={t('admin.confirmRedact')}>
           {t('admin.redact')}
         </button>
       </form>
@@ -133,11 +133,26 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
                     type="submit"
                     class="second"
                     name="role"
+                    data-confirm={
+                      p.role === 'admin'
+                        ? t('admin.confirmDemote', { name: p.name || p.email })
+                        : undefined
+                    }
                     value={p.role === 'admin' ? 'member' : 'admin'}
                   >
                     {t(p.role === 'admin' ? 'admin.makeMember' : 'admin.makeAdmin')}
                   </button>
-                  <button type="submit" class="second" name="active" value={p.active ? '0' : '1'}>
+                  <button
+                    type="submit"
+                    class="second"
+                    name="active"
+                    value={p.active ? '0' : '1'}
+                    data-confirm={
+                      p.active
+                        ? t('admin.confirmDeactivate', { name: p.name || p.email })
+                        : undefined
+                    }
+                  >
                     {t(p.active ? 'admin.deactivate' : 'admin.activate')}
                   </button>
                 </form>
@@ -246,7 +261,9 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
               <Select name="feature" label={t('admin.mergeFrom')} options={options} empty="" />
               <Select name="into" label={t('admin.mergeInto')} options={options} empty="" />
             </div>
-            <button type="submit">{t('admin.merge')}</button>
+            <button type="submit" class="danger" data-confirm={t('admin.confirmMerge')}>
+              {t('admin.merge')}
+            </button>
           </form>
           <h2>{t('admin.rename')}</h2>
           <ul class="rows">
@@ -294,7 +311,7 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
   });
 
   app.get('/export', async (c) => {
-    const { json, markdown } = await exportAll(db);
+    const { json, markdown } = await exportAll(db, c.get('view').lang);
     const files = Object.fromEntries(markdown.map((f) => [f.path, strToU8(f.body)]));
     files['decisions.json'] = strToU8(JSON.stringify(json, null, 2));
     const name = `decisions-${json.exportedAt.slice(0, 10)}.zip`;

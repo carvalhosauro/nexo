@@ -5,7 +5,7 @@ import type { Key } from '../i18n';
 import type { Context, FeatureRef } from '../taxonomy';
 import { Substance } from './decision';
 import { Layout, type View } from './layout';
-import { DecisionCard, Select } from './parts';
+import { DecisionCard, Picker, RowMenu, Select, SetupArea } from './parts';
 
 /** The form exactly as typed, so nothing is lost when it comes back. */
 export type FormValues = {
@@ -281,6 +281,14 @@ export function DecisionForm(props: {
     similar,
   } = props;
   const { t } = view;
+  if (!context.areas.length && !error) {
+    return (
+      <Layout view={view} title={t(title)}>
+        <h1>{t(title)}</h1>
+        <SetupArea view={view} />
+      </Layout>
+    );
+  }
   const any = t('form.none');
   const lists = [v.options, v.premises, v.sources, v.links];
   const extra = v.squad !== '' || lists.some((list) => list.length > 0);
@@ -313,6 +321,7 @@ export function DecisionForm(props: {
               />
             ))}
           </ul>
+          <RowMenu view={view} />
         </section>
       )}
       {beside && (
@@ -340,7 +349,10 @@ export function DecisionForm(props: {
           empty={t('form.choose')}
           options={featureOptions(context)}
         />
-        <details open={Boolean(v.newFeature)}>
+        <details
+          class="quick-feature"
+          open={Boolean(v.newFeature) || (!context.features.length && context.areas.length > 0)}
+        >
           <summary>{t('form.newFeature')}</summary>
           {similarFeatures && (
             <>
@@ -504,6 +516,7 @@ export function DecisionForm(props: {
           <button type="submit">{t(similar ? 'form.saveAnyway' : 'form.save')}</button>
         </div>
       </form>
+      <Picker view={view} />
       <dialog id="leave" class="pop" aria-labelledby="leave-title">
         <h2 id="leave-title">{t('leave.title')}</h2>
         <p>{t('leave.hint')}</p>

@@ -87,6 +87,25 @@ test('only an administrator downloads the zip', async () => {
   expect(json.format).toBe(1);
 });
 
+test('the downloaded markdown uses the interface language and preserves the decision text', async () => {
+  const client = await webClient(app, db, chefe.id);
+  const res = await client.get('/admin/export', { 'accept-language': 'en-GB' });
+  const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+  const body = new TextDecoder().decode(
+    files[`decisoes/D-${number}-cupom-nao-acumula-com-cashback.md`],
+  );
+  for (const part of [
+    '## Version 2',
+    '### Why',
+    'Mar 12, 2026',
+    'hidden by an administrator',
+    'Margem negativa em pedidos pequenos',
+  ]) {
+    expect(body).toContain(part);
+  }
+  expect(body).not.toContain('SEGREDO');
+});
+
 test('health follows the database', async () => {
   expect((await app.request('/healthz')).status).toBe(200);
   const gone = connect('postgres://x:x@127.0.0.1:1/none');

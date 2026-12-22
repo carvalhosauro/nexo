@@ -1,7 +1,45 @@
+import { parseAccept } from 'hono/utils/accept';
+
 export type Lang = 'pt-BR' | 'en';
 
 const pt = {
-  'app.name': 'Decisões',
+  'app.name': 'Nexo',
+  'nav.workspace': 'Espaço de trabalho',
+  'nav.views': 'Por estado',
+  'nav.theme': 'Alternar tema',
+  'theme.dark': 'Tema escuro ativado.',
+  'theme.light': 'Tema claro ativado.',
+  'form.undo': 'Desfazer',
+  'form.cancel': 'Cancelar',
+  'row.actions': 'Ações de D-{n}',
+  'row.open': 'Abrir em nova aba',
+  'row.copy': 'Copiar link',
+  'row.copied': 'Link copiado.',
+  'row.copyFailed': 'Não foi possível copiar o link.',
+  'switch.title': 'Trocar de decisão',
+  'switch.find': 'Título, número ou feature…',
+  'switch.previous': 'Decisão anterior',
+  'switch.next': 'Próxima decisão',
+  'switch.loading': 'Carregando decisões…',
+  'switch.error': 'Não foi possível carregar as decisões. Reabra a lista para tentar de novo.',
+  'picker.search': 'Buscar…',
+  'picker.empty': 'Nenhum resultado.',
+  'picker.create': 'Criar “{name}”',
+  'picker.new': 'Nova feature',
+  'admin.confirmDeactivate': 'Desativar o acesso de {name}?',
+  'admin.confirmDemote': 'Remover as permissões de administrador de {name}?',
+  'admin.confirmMerge': 'Mesclar as duas features? Essa ação é permanente.',
+  'admin.confirmRedact': 'Ocultar os campos selecionados em definitivo?',
+  'login.heading': 'Entrar no Nexo',
+  'login.hint': 'Acesse as decisões de produto do seu time.',
+  'login.placeholder': 'voce@empresa.com',
+  'login.tagline': 'Toda decisão tem uma história.',
+  'login.context': 'O que mudou, quem aprovou e por quê.',
+  'search.apply': 'Aplicar filtros',
+  'search.all': 'Todas as decisões',
+  'search.setup': 'Crie uma área para organizar as features do seu time.',
+  'search.addArea': 'Criar área',
+  'search.askAdmin': 'Peça a um administrador para criar a primeira área do time.',
   'nav.search': 'Buscar',
   'nav.queue': 'Minha fila',
   'nav.new': 'Nova decisão',
@@ -13,7 +51,7 @@ const pt = {
 
   'login.title': 'Entrar',
   'login.google': 'Entrar com Google',
-  'login.dev': 'Entrar sem senha (só desenvolvimento)',
+  'login.dev': 'Modo de desenvolvimento · Sem senha',
   'login.email': 'E-mail',
   'device.title': 'Conectar o Claude',
   'device.warning':
@@ -31,7 +69,7 @@ const pt = {
 
   'search.title': 'Decisões',
   'search.label': 'Buscar decisões',
-  'search.placeholder': 'O que foi decidido sobre…',
+  'search.placeholder': 'Buscar decisões…',
   'search.submit': 'Buscar',
   'search.filters': 'Filtros',
   'search.area': 'Área',
@@ -275,7 +313,7 @@ const pt = {
   'chat.replaces': 'Esta decisão substitui a D-{n}.',
   'chat.compare':
     'Esta decisão substitui outra. Abra o site para comparar as duas antes de aprovar.',
-  'nav.short.search': 'Buscar',
+  'nav.short.search': 'Decisões',
   'nav.short.queue': 'Fila',
   'nav.short.new': 'Nova',
   'nav.short.admin': 'Admin',
@@ -300,7 +338,43 @@ const pt = {
 export type Key = keyof typeof pt;
 
 const en: Record<Key, string> = {
-  'app.name': 'Decisions',
+  'app.name': 'Nexo',
+  'nav.workspace': 'Workspace',
+  'nav.views': 'By status',
+  'nav.theme': 'Toggle theme',
+  'theme.dark': 'Dark theme enabled.',
+  'theme.light': 'Light theme enabled.',
+  'form.undo': 'Undo',
+  'form.cancel': 'Cancel',
+  'row.actions': 'Actions for D-{n}',
+  'row.open': 'Open in new tab',
+  'row.copy': 'Copy link',
+  'row.copied': 'Link copied.',
+  'row.copyFailed': 'Could not copy the link.',
+  'switch.title': 'Switch decision',
+  'switch.find': 'Title, number or feature…',
+  'switch.previous': 'Previous decision',
+  'switch.next': 'Next decision',
+  'switch.loading': 'Loading decisions…',
+  'switch.error': 'Could not load decisions. Reopen the list to try again.',
+  'picker.search': 'Search…',
+  'picker.empty': 'No results.',
+  'picker.create': 'Create “{name}”',
+  'picker.new': 'New feature',
+  'admin.confirmDeactivate': 'Deactivate access for {name}?',
+  'admin.confirmDemote': 'Remove admin privileges for {name}?',
+  'admin.confirmMerge': 'Merge both features? This action is permanent.',
+  'admin.confirmRedact': 'Permanently hide the selected fields?',
+  'login.heading': 'Sign in to Nexo',
+  'login.hint': 'Access your team’s product decisions.',
+  'login.placeholder': 'you@company.com',
+  'login.tagline': 'Every decision has a story.',
+  'login.context': 'What changed, who approved it, and why.',
+  'search.apply': 'Apply filters',
+  'search.all': 'All decisions',
+  'search.setup': 'Create an area to organize your team’s features.',
+  'search.addArea': 'Create area',
+  'search.askAdmin': 'Ask an administrator to create your team’s first area.',
   'nav.search': 'Search',
   'nav.queue': 'My queue',
   'nav.new': 'New decision',
@@ -312,7 +386,7 @@ const en: Record<Key, string> = {
 
   'login.title': 'Sign in',
   'login.google': 'Sign in with Google',
-  'login.dev': 'Sign in without a password (development only)',
+  'login.dev': 'Development mode · No password needed',
   'login.email': 'E-mail',
   'device.title': 'Connect Claude',
   'device.warning':
@@ -330,7 +404,7 @@ const en: Record<Key, string> = {
 
   'search.title': 'Decisions',
   'search.label': 'Search decisions',
-  'search.placeholder': 'What was decided about…',
+  'search.placeholder': 'Search decisions…',
   'search.submit': 'Search',
   'search.filters': 'Filters',
   'search.area': 'Area',
@@ -574,7 +648,7 @@ const en: Record<Key, string> = {
   'chat.replaces': 'This decision replaces D-{n}.',
   'chat.compare':
     'This decision replaces another one. Open the site to compare both before approving.',
-  'nav.short.search': 'Search',
+  'nav.short.search': 'Decisions',
   'nav.short.queue': 'Queue',
   'nav.short.new': 'New',
   'nav.short.admin': 'Admin',
@@ -668,6 +742,11 @@ export function translateError(lang: Lang, message: string): string {
 
 export function pickLang(saved: Lang | null, accept: string | undefined): Lang {
   if (saved) return saved;
-  const first = /\b(pt|en)\b/i.exec(accept ?? '')?.[1]?.toLowerCase();
-  return first === 'en' ? 'en' : 'pt-BR';
+  for (const { type, q } of parseAccept(accept ?? '')) {
+    if (q <= 0) continue;
+    const primary = type.toLowerCase().split('-')[0];
+    if (primary === 'en') return 'en';
+    if (primary === 'pt') return 'pt-BR';
+  }
+  return 'pt-BR';
 }

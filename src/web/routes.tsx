@@ -11,11 +11,13 @@ import type { Db } from '../db/client';
 import { people } from '../db/schema';
 import { linkDecisions, unlinkDecisions } from '../decisions/links';
 import {
+  type DecisionSummary,
   type DecisionView,
   featureTimeline,
   getDecision,
   myQueue,
   type RevisionView,
+  summaries,
 } from '../decisions/read';
 import { acknowledge, approve, contest } from '../decisions/respond';
 import { proposeRevocation, resolveRetirement, supersede } from '../decisions/retire';
@@ -35,7 +37,14 @@ import { type Key, translateError } from '../i18n';
 import { createFeature, type FeatureRef, getFeature, listContext } from '../taxonomy';
 import { abilities, Tools, YourTurn, YourWork } from './actions';
 import { adminRoutes, RedactForm } from './admin';
-import { authRoutes, localPath, requireSession, SESSION, type WebVars } from './auth';
+import {
+  authRoutes,
+  localPath,
+  rememberLanguage,
+  requireSession,
+  SESSION,
+  type WebVars,
+} from './auth';
 import { DecisionPage, HistoryPage } from './decision';
 import { FeaturePage } from './feature';
 import {
@@ -49,9 +58,9 @@ import {
   toDraft,
   toReplace,
 } from './form';
-import { document, Layout, makeView } from './layout';
+import { document, Layout, makeView, STATUSES } from './layout';
 import { QueuePage } from './queue';
-import { SearchPage, STATUSES } from './search';
+import { SearchPage } from './search';
 
 const id = z.coerce.number().int().positive().max(2_147_483_647);
 const optionalId = id.optional().catch(undefined);
@@ -107,7 +116,9 @@ export function webRoutes(deps: Deps): Hono {
   for (const [name, type] of [
     ['styles.css', 'text/css'],
     ['app.js', 'text/javascript'],
+    ['pickers.js', 'text/javascript'],
     ['icon.svg', 'image/svg+xml'],
+    ['layers.svg', 'image/svg+xml'],
   ] as const) {
     const file = Bun.file(new URL(`./${name}`, import.meta.url));
     app.get(`/${name}`, async (c) =>
@@ -305,6 +316,28 @@ export function webRoutes(deps: Deps): Hono {
   });
 
   web.get('/d/:n', (c) => decisionPage(c, number(c)));
+  // Only fetch the small navigation labels when the switcher is used. The browser
+  // passes IDs in the exact order of the originating search, timeline or queue.
+  web.get('/d/:n/siblings', async (c) => {
+    const n = number(c);
+    const ids = c.req.query('ids')?.split(',');
+    const { t } = c.get('view');
+    if (ids && ids.length > 100) return c.body(null, 400);
+    const rows: DecisionSummary[] = ids
+      ? await summaries(db, ids.map(pathId))
+      : await searchDecisions(db, null, {});
+    if (!ids && !rows.some((row) => row.number === n)) {
+      rows.unshift(...(await summaries(db, [n])));
+    }
+    c.header('Cache-Control', 'private, no-store');
+    return c.json(
+      rows.map((row) => ({
+        id: row.number,
+        title: row.title || t('decision.redacted'),
+        sub: `D-${row.number} · ${row.area} › ${row.feature} · ${t(`status.${row.status}`)}`,
+      })),
+    );
+  });
   web.get('/d/:n/history', async (c) => {
     const d = await getDecision(db, number(c));
     const view = c.get('view');
@@ -399,10 +432,11 @@ export function webRoutes(deps: Deps): Hono {
   });
 
   web.post('/lang', async (c) => {
-    const { lang } = await c.req.parseBody();
+    const form = await c.req.parseBody();
+    const lang = rememberLanguage(c, env, form.lang);
     await db
       .update(people)
-      .set({ lang: lang === 'en' ? 'en' : 'pt-BR' })
+      .set({ lang })
       .where(eq(people.id, c.get('person').id));
     const back = URL.parse(c.req.header('referer') ?? '');
     return c.redirect(back?.origin === origin ? localPath(back.pathname + back.search) : '/');

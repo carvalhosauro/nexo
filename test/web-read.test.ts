@@ -8,7 +8,7 @@ import { linkDecisions } from '../src/decisions/links';
 import { acknowledge, approve } from '../src/decisions/respond';
 import { supersede } from '../src/decisions/retire';
 import { completeRationale, createDecision } from '../src/decisions/write';
-import { dictionaries, t, translateError } from '../src/i18n';
+import { dictionaries, pickLang, t, translateError } from '../src/i18n';
 import { mergeFeatures } from '../src/taxonomy';
 import { BASE, testApp, webClient } from './http-support';
 import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
@@ -204,8 +204,33 @@ test('language follows the person, then the browser', async () => {
   expect(await (await other.get('/')).text()).toContain('<html lang="pt-BR"');
 });
 
-test('both languages have the same keys', () => {
+test('browser language priorities respect regional variants and excluded languages', () => {
+  expect(pickLang(null, 'fr,pt-PT;q=0.4,en-GB;q=0.9')).toBe('en');
+  expect(pickLang(null, 'en;q=0,pt;q=0.1')).toBe('pt-BR');
+  expect(pickLang(null, 'es,fr')).toBe('pt-BR');
+  expect(pickLang('pt-BR', 'en')).toBe('pt-BR');
+});
+
+test('the account language also applies after sign-out and keeps the current filters', async () => {
+  const member = await makePerson(db);
+  const client = await webClient(app, db, member.id);
+  const res = await client.post('/lang', { lang: 'en' }, { referer: `${BASE}/?status=open` });
+  expect(res.headers.get('location')).toBe('/?status=open');
+  const cookie = res.headers.get('set-cookie')?.split(';')[0] ?? '';
+  expect(
+    await (
+      await app.request(`${BASE}/login`, { headers: { cookie, 'accept-language': 'pt-BR' } })
+    ).text(),
+  ).toContain('Sign in to Nexo');
+  expect(await (await client.get('/queue')).text()).toContain('<html lang="en"');
+});
+
+test('both languages have the same keys and variables', () => {
   expect(Object.keys(dictionaries.en).sort()).toEqual(Object.keys(dictionaries['pt-BR']).sort());
+  const variables = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+  for (const key of Object.keys(dictionaries.en) as (keyof typeof dictionaries.en)[]) {
+    expect(variables(dictionaries.en[key])).toEqual(variables(dictionaries['pt-BR'][key]));
+  }
   expect(t('en', 'missing', { names: 'Ana' })).toBe('missing: Ana');
 });
 
@@ -225,10 +250,83 @@ test('every error message has an English version', () => {
   expect(translateError('en', 'D-12 não existe')).toBe('D-12 does not exist');
 });
 
+test('changing language before signing in keeps the intended page and the Google flow', async () => {
+  const response = await app.request(`${BASE}/login/lang`, {
+    method: 'POST',
+    headers: { origin: BASE },
+    body: new URLSearchParams({ lang: 'en', to: '/queue' }),
+  });
+  expect(response.headers.get('location')).toBe('/login?to=%2Fqueue');
+  const cookie = response.headers.get('set-cookie')?.split(';')[0] ?? '';
+  const html = await (
+    await app.request(`${BASE}/login?to=%2Fqueue`, {
+      headers: { cookie, 'accept-language': 'pt-BR' },
+    })
+  ).text();
+  expect(html).toContain('Sign in to Nexo');
+  expect(html).toContain('href="/auth/google?to=%2Fqueue"');
+  expect(html).not.toContain('/auth/dev');
+});
+
+test('the active status view and filter reflect the URL', async () => {
+  const { html } = await page('/?status=awaiting');
+  expect(html).toContain('href="/?status=awaiting" aria-current="page"');
+  expect(html).toContain('<option value="awaiting" selected');
+  expect(html).toContain('Aplicar filtros');
+});
+
 test('styles and script have an address that changes with their content', async () => {
   const page = await (await app.request(`${BASE}/login`)).text();
-  for (const name of ['styles.css', 'app.js']) {
+  for (const name of ['styles.css', 'app.js', 'icon.svg', 'layers.svg']) {
     const url = new RegExp(`"(/${name}\\?v=[a-z0-9]+)"`).exec(page)?.[1] ?? '';
     expect((await app.request(BASE + url)).status).toBe(200);
   }
+});
+
+test('decision actions preserve direct links and use the reader’s language', async () => {
+  const d = await make({ title: 'Revisar horário da loja' });
+  const { html } = await page('/');
+  expect(html).toContain(`class="row-title" href="/d/${d.number}"`);
+  expect(html).toContain(`aria-label="Ações de D-${d.number}"`);
+  expect(html.match(/id="row-menu"/g)).toHaveLength(1);
+  expect(html).toContain('Copiar link');
+  expect(html).toContain('Desfazer');
+  const member = await makePerson(db, { lang: 'en' });
+  const client = await webClient(app, db, member.id);
+  const english = await (await client.get('/')).text();
+  expect(english).toContain('Copy link');
+  expect(english).toContain('Open in new tab');
+  expect(english).toContain('Undo');
+  expect(english).not.toContain('Copiar link');
+});
+
+test('the switcher keeps the originating order and only returns localized navigation labels', async () => {
+  const first = await make({ title: 'Rever limite diário' });
+  const second = await make({ title: 'Rever limite mensal' });
+  const path = `/d/${first.number}/siblings`;
+  expect((await app.request(BASE + path)).status).toBe(302);
+  const response = await web.get(`${path}?ids=${second.number},${first.number}`);
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const items = (await response.json()) as { id: number; title: string; sub: string }[];
+  expect(items.map((row) => row.id)).toEqual([second.number, first.number]);
+  expect(Object.keys(items[0] ?? {}).sort()).toEqual(['id', 'sub', 'title']);
+  expect(items[0]?.sub).toContain('Aguardando aprovação');
+  expect((await web.get(`${path}?ids=abc`)).status).toBe(404);
+  expect((await web.get(`${path}?ids=${Array(101).fill(1).join(',')}`)).status).toBe(400);
+  const member = await makePerson(db, { lang: 'en' });
+  const client = await webClient(app, db, member.id);
+  const recent = await (await client.get(path)).text();
+  expect(recent).toContain('Rever limite diário');
+  expect(recent).toContain('Awaiting approval');
+});
+
+test('searchable controls keep the native form and offer localized quick-create', async () => {
+  const { html } = await page('/new');
+  expect(html).toContain('<select name="feature">');
+  expect(html).toContain('name="new_feature"');
+  expect(html).toContain('data-create="Criar “{name}”"');
+  expect(html).toContain('aria-controls="picker-list"');
+  const script = /src="(\/pickers.js\?v=[a-z0-9]+)"/.exec(html)?.[1];
+  expect(script).toBeDefined();
+  expect((await web.get(script ?? '')).status).toBe(200);
 });

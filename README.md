@@ -1,9 +1,9 @@
-# Decision Tracker
+# Nexo
 
 [Português](README.pt-BR.md)
 
-Git for product decisions. What was decided, what it was before, who agreed, when, and **why**, so
-nobody has to rediscover it weeks after the feature shipped.
+Nexo keeps the history behind your team's product decisions. See what changed, who approved it
+and **why**, even weeks after a feature shipped.
 
 - **Recorded while you build.** A plugin for Claude Code and Claude Desktop looks decisions up before
   the agent changes a feature, warns about conflicts and proposes what to record.
@@ -16,6 +16,8 @@ nobody has to rediscover it weeks after the feature shipped.
 One server per organization, self-hosted. No language model runs on the server. Search uses words and
 a small local embedding model, so no text is sent to another service.
 
+[Preview the workspace](docs/images/nexo-dark.png) · [Design guide](DESIGN.md)
+
 ## Try it
 
 You need Docker. This starts a throwaway server where anyone signs in with any e-mail.
@@ -25,11 +27,13 @@ docker compose -f docker-compose.try.yml up --build
 ```
 
 1. Open <http://localhost:3000> and sign in as `you@example.com`, which is an administrator there.
-2. In **Administração → Áreas**, add an area, such as `Store`. In **Features**, add a feature.
-3. Choose **Nova decisão**, fill it in, mark yourself under **Quem aprova** and save.
+2. In **Administration → Areas**, add an area, such as `Store`. In **Features**, add a feature.
+3. Choose **New decision**, fill it in, mark yourself under **Who approves** and save.
 4. Approve it. It is now in force.
 
-The interface follows the browser's language or the choice in the page footer: Portuguese or English.
+Nexo detects your browser language. Switch between Portuguese and English at sign-in or in the
+account menu. Your account preference takes priority after sign-in. Markdown exports use the
+interface language and preserve the original decision text.
 The first start downloads the search model (about 130 MB). Until it arrives, search uses words only.
 
 To erase everything: `docker compose -f docker-compose.try.yml down -v`.
@@ -51,7 +55,7 @@ You need a machine with Docker, a domain with HTTPS, and a Google Workspace orga
    ```
 
 5. Sign in with an address from `ADMIN_EMAILS`, add the areas, and invite people in
-   **Administração → Pessoas**. Invited people can be chosen as approvers before they first sign in.
+   **Administration → People**. Invited people can be chosen as approvers before they first sign in.
 6. Set up [backups](docs/backup.md).
 
 To update: `git pull && docker compose up -d --build`. The database is migrated on start.
@@ -83,7 +87,7 @@ refuses it.
 - Every member reads every decision. Do not record personal data or secrets. An administrator can hide
   text that should not be there, in every version, but not in messages already sent to Chat or in backups.
 - Keep the quote that supports a decision and a link to the source, not the whole document.
-- **Administração → Exportar tudo** downloads every decision as Markdown and JSON.
+- **Administration → Export everything** downloads every decision as Markdown and JSON.
 - `GET /healthz` answers 200 when the server and its database are up.
 
 ## Develop

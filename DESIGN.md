@@ -1,0 +1,130 @@
+# Design
+
+## Source of truth
+
+Active · 2026-12-22. Covers sign-in, decisions, review queue, editing and administration.
+The product model comes from README.pt-BR.md, src/web/routes.tsx and src/decisions/read.ts.
+Existing behavior is documented in test/web-read.test.ts, test/web-write.test.ts and src/web/app.js.
+The visual direction takes inspiration from Linear. See the local demo in
+[dark mode](docs/images/nexo-dark.png), [light mode](docs/images/nexo-light.png) and
+[on mobile](docs/images/nexo-mobile-home.png). The sign-in screens for
+[desktop](docs/images/nexo-login.png) and [mobile](docs/images/nexo-mobile.png) show
+development mode. Production uses the Google sign-in button.
+
+## Brand
+
+Nexo connects an outcome with its rationale, people and earlier versions. The folded N in
+[src/web/icon.svg](src/web/icon.svg) is the shared mark. Use “Toda decisão tem uma história.”
+in Portuguese and “Every decision has a story.” in English. The layered illustration at sign-in represents the history
+behind a decision. Keep the name identical in both languages. Use the display name in product
+surfaces and retain decision-tracker as the integration identifier.
+
+## Product goals
+
+Make it fast to find a decision, understand whether it applies and act on a request.
+Success means a reader can see status, open the source and get back to the list, and a reviewer
+can tell which version needs attention. Avoid distracting metrics and decorative content in work views.
+
+## Personas and jobs
+
+Product and engineering teams look up prior choices during development. Reviewers approve or
+contest exact revisions, often on a phone. Administrators organize features and access.
+
+## Information architecture
+
+Use a persistent workspace sidebar on desktop and compact labeled navigation on mobile.
+Keep decisions at /, pending work at /queue and creation at /new. Expose /admin only to admins.
+Group language and sign-out with the current account. Keep filters in shareable URLs.
+Lead detail pages with status, title, choice and rationale, then participants and history.
+
+## Design principles
+
+Use the density and keyboard access of a developer tool. Keep one primary action per task.
+Prefer visible search and legible summaries over packing more rows into a screen.
+
+## Visual language
+
+Use charcoal and cool white surfaces with iris accents.
+
+| Role           | Light     | Dark      |
+| -------------- | --------- | --------- |
+| Workspace      | `#FFFFFF` | `#101113` |
+| Navigation     | `#F7F8FA` | `#151619` |
+| Body text      | `#202127` | `#F1F1F4` |
+| Primary action | `#6152D6` | `#6857DF` |
+| Link           | `#5545C1` | `#B4AAFF` |
+
+Follow the system color scheme until the reader picks a theme. Give sign-in a dark canvas.
+Use a tight system sans for headings, regular body text and tabular decision IDs.
+Use a 4px spacing rhythm, 6–10px control radii, fine dividers, subtle hover fills and short
+transitions. Reserve shadows for overlays. Use consistent outline icons. Pair status colors with
+distinct symbols and words.
+
+## Components
+
+src/web/styles.css owns tokens and responsive rules. Layout owns navigation, branding and the
+account menu. Reuse DecisionCard, StatusBadge, Select, Flash, Pop and existing form controls.
+Search groups the query, filters and result count. Preserve plain form submission.
+
+## Accessibility
+
+Target WCAG AA contrast, visible focus, a skip link, named controls and semantic headings.
+Keep shortcuts out of text input and preserve Escape dismissal of overlays. Respect reduced motion.
+Read status aloud through its text. Hide decorative geometry from screen readers.
+
+## Responsive behavior
+
+Collapse the sidebar on narrow tablets and phones. Stack filters and metadata where needed,
+allow long titles to wrap and keep form actions in reach. Aim for 44px touch controls.
+Hover can reinforce a link but must never be required.
+
+## Interaction states
+
+Use normal browser navigation during loads. Show actionable empty results and a first-use path.
+Preserve input and expose errors on failed saves. Keep success messages brief and guard against
+duplicate submissions. Keep pending, contested and replaced decisions distinct. Do not imply
+offline saves.
+
+## Content voice
+
+Write direct, short Portuguese and English. Name the action and its consequence. Distinguish
+a proposal from a binding decision. State when a rationale is missing.
+
+## Implementation constraints
+
+Use Hono JSX, local assets and progressive enhancement. Maintain strict CSP, no external fonts
+or new dependencies. Test both locales, light and dark workspaces, mobile and desktop layouts,
+authenticated and anonymous flows, including native forms without JavaScript.
+
+## Open questions
+
+- [ ] Product owner to check name and domain availability before a public launch.
+
+## Interaction inventory
+
+| Entity                   | Actions and states                                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Decisions and revisions  | Search, filter, create, edit, open history and copy a link. Mark superseded and revoked items and retain their audit trail. |
+| Reviews and dependencies | Approve, contest, acknowledge, link or unlink. Show pending work in the queue and a finished state when it clears.          |
+| Areas and features       | Add areas, create a feature while writing a decision, rename or merge in administration. Confirm merges and redactions.     |
+| People                   | Invite, change role, deactivate or reactivate. Show inactive membership and confirm loss of access.                         |
+| Drafts and preferences   | Expand optional inputs, add rows, flag invalid fields, protect unsaved work, switch language and undo theme changes.        |
+
+Keep applied filters visible as part of the search form. Float transient actions above it.
+Use 240 ms ease-out to open and 150 ms ease-in to close. Respect reduced motion and keep native
+controls usable without scripts. Only offer Undo when the previous state can actually be restored.
+
+## Reference components
+
+The Nexo controls use Hono markup and native browser behavior. The following three
+ref-library patterns share existing colors, icons and keyboard conventions.
+
+- **sibling-switcher** opens from the decision title in 200 ms and closes in 140 ms.
+  Use `[` and `]` or the two arrow buttons. The current tab hands off ordered IDs from
+  search, queue or feature timeline. The server supplies current labels on demand.
+  A direct visit uses recent decisions and includes the open decision.
+- **popover-picker** opens in 220 ms and closes in 150 ms. Leave 6 px to the field and
+  8 px to the viewport edge. Search area, feature and person filters. Quick-create in
+  the decision editor stages a feature for the existing save transaction.
+- **warm-tooltips** uses a 450 ms initial wait, 40 ms between controls and a 700 ms
+  cooldown. Keep labels available to assistive technology independently of hover.

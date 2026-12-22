@@ -1,6 +1,6 @@
 {
   "name": "decision-tracker",
-  "description": "Versioned product decisions for teams that build with AI agents",
+  "description": "Nexo keeps a versioned history of product decisions for teams building with AI agents",
   "owner": { "name": "Decision Tracker contributors" },
   "plugins": [
     {

@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import type { Context } from 'hono';
+import { getCookie } from 'hono/cookie';
+import type { Status } from '../decisions/types';
 import { isKey, type Key, type Lang, pickLang, t } from '../i18n';
 import type { Person } from '../people';
+import { Icon } from './icon';
 
 /** What every page needs to know about who is reading. */
 export type View = {
@@ -9,6 +12,8 @@ export type View = {
   timezone: string;
   person: Person | null;
   path: string;
+  status: string | undefined;
+  theme: 'dark' | 'light' | undefined;
   /** What the last action did, shown once after it. */
   done: Key | null;
   /** How many answers this person owes. */
@@ -22,21 +27,39 @@ export function makeView(
   c: Context,
   over: { person?: Person | null; timezone: string; waiting?: number },
 ): View {
-  const lang = pickLang(over.person?.lang ?? null, c.req.header('accept-language'));
+  const saved = getCookie(c, 'nexo_lang');
+  const theme = getCookie(c, 'nexo_theme');
+  const lang = pickLang(
+    over.person?.lang ?? (saved === 'en' || saved === 'pt-BR' ? saved : null),
+    c.req.header('accept-language'),
+  );
   return {
     lang,
     timezone: over.timezone,
     person: over.person ?? null,
     path: c.req.path,
+    status: c.req.query('status'),
+    theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     done: isDone(c.req.query('done')),
     waiting: over.waiting ?? 0,
     t: (key, vars) => t(lang, key, vars),
   };
 }
 
+export const STATUSES: Status[] = [
+  'in_force',
+  'awaiting',
+  'open',
+  'contested',
+  'superseded',
+  'revoked',
+];
+
 const versions = new Map<string, string>();
 /** The address changes with the content, so a new release never meets an old style or script. */
-function asset(name: 'styles.css' | 'app.js'): string {
+export function asset(
+  name: 'styles.css' | 'app.js' | 'pickers.js' | 'icon.svg' | 'layers.svg',
+): string {
   let version = versions.get(name);
   if (!version) {
     version = Bun.hash(readFileSync(new URL(`./${name}`, import.meta.url))).toString(36);
@@ -45,89 +68,193 @@ function asset(name: 'styles.css' | 'app.js'): string {
   return `/${name}?v=${version}`;
 }
 
-const ICONS = {
-  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14m5 12 4 4',
-  queue: 'M4 13h4l2 3h4l2-3h4M6 5h12l2 8v6H4v-6z',
-  new: 'M12 5v14M5 12h14',
-  admin: 'M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4',
-};
-
-/** Only shown at phone width, above a short label. */
-const Icon = ({ name }: { name: keyof typeof ICONS }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d={ICONS[name]} />
-  </svg>
-);
-
-type Children = { children?: unknown };
-
-export function Layout({ view, title, children }: { view: View; title: string } & Children) {
-  const { t, person, path } = view;
-  const link = (href: string, name: 'search' | 'queue' | 'new' | 'admin', extra?: unknown) => (
-    <a
-      href={href}
-      aria-label={extra ? `${t(`nav.${name}`)}: ${view.waiting}` : t(`nav.${name}`)}
-      aria-current={path === href ? 'page' : undefined}
-    >
-      <Icon name={name} />
-      <span class="long">{t(`nav.${name}`)}</span>
-      <span class="short">{t(`nav.short.${name}`)}</span>
-      {extra}
+export function Brand({ view }: { view: View }) {
+  return (
+    <a class="brand" href="/">
+      <img src={asset('icon.svg')} width="32" height="32" alt="" />
+      {view.t('app.name')}
     </a>
   );
+}
+
+export function LanguageButton({ view }: { view: View }) {
+  const next: Lang = view.lang === 'en' ? 'pt-BR' : 'en';
   return (
-    <html lang={view.lang}>
+    <button type="submit" lang={next} name="lang" value={next}>
+      <Icon name="globe" />
+      {view.t('nav.language')}
+    </button>
+  );
+}
+
+function Workspace({ view, title }: { view: View; title: string }) {
+  const { t, person, path } = view;
+  if (!person) return null;
+  const admin = path.startsWith('/admin/');
+  const status = STATUSES.find((s) => path === '/' && s === view.status);
+  const navItem = (href: string, name: 'search' | 'queue' | 'new' | 'admin', active: boolean) => (
+    <a href={href} aria-current={active ? 'page' : undefined} class={`nav-${name}`}>
+      <Icon name={name === 'search' ? 'decisions' : name} />
+      <span class="long">{name === 'search' ? t('search.all') : t(`nav.${name}`)}</span>
+      <span class="short">{t(`nav.short.${name}`)}</span>
+      {name === 'queue' && view.waiting > 0 && <span class="count">{view.waiting}</span>}
+    </a>
+  );
+  const section = admin ? t('nav.admin') : path === '/queue' ? t('nav.queue') : t('search.title');
+  const sub = status ? t(`status.${status}`) : path === '/' || title === section ? null : title;
+  return (
+    <>
+      <header class="sidebar">
+        <Brand view={view} />
+        <a
+          class="finder"
+          href="/#q"
+          aria-label={t('nav.search')}
+          aria-keyshortcuts="/ Control+k Meta+k"
+        >
+          <Icon name="search" />
+          {t('nav.search')}
+          <kbd>/</kbd>
+        </a>
+        <nav aria-label={t('nav.main')}>
+          <h2>{t('nav.workspace')}</h2>
+          {navItem(
+            '/',
+            'search',
+            !status && (path === '/' || path.startsWith('/d/') || path.startsWith('/f/')),
+          )}
+          {navItem('/queue', 'queue', path === '/queue')}
+          {navItem('/new', 'new', path === '/new')}
+          {person.role === 'admin' && navItem('/admin/people', 'admin', admin)}
+        </nav>
+        <nav class="views" aria-label={t('nav.views')}>
+          <h2>{t('nav.views')}</h2>
+          {STATUSES.map((s) => (
+            <a class={s} href={`/?status=${s}`} aria-current={status === s ? 'page' : undefined}>
+              <Icon name={s} />
+              {t(`status.${s}`)}
+            </a>
+          ))}
+        </nav>
+        <details class="account">
+          <summary aria-label={person.name || person.email}>
+            <span class="avatar" aria-hidden="true">
+              {Array.from(person.name)[0]?.toUpperCase()}
+            </span>
+            <span class="username">{person.name}</span>
+            <Icon name="down" />
+          </summary>
+          <div class="account-options">
+            <span>{person.email}</span>
+            <form method="post" action="/lang">
+              <LanguageButton view={view} />
+            </form>
+            <form method="post" action="/auth/logout">
+              <button type="submit">
+                <Icon name="logout" />
+                {t('nav.signOut')}
+              </button>
+            </form>
+          </div>
+        </details>
+      </header>
+      <div class="bar">
+        <div class="crumb">
+          <Icon name={admin ? 'admin' : path === '/queue' ? 'queue' : 'decisions'} />
+          <a href={admin ? '/admin/people' : path === '/queue' ? '/queue' : '/'}>{section}</a>
+          {sub && (
+            <>
+              <span aria-hidden="true">/</span>
+              <strong>{sub}</strong>
+            </>
+          )}
+        </div>
+        <button
+          type="button"
+          class="theme"
+          hidden
+          aria-label={t('nav.theme')}
+          data-tip={t('nav.theme')}
+          data-light={t('theme.light')}
+          data-dark={t('theme.dark')}
+        >
+          <Icon name="moon" />
+          <Icon name="sun" />
+        </button>
+        {path !== '/new' && (
+          <a class="button create" href="/new">
+            <Icon name="new" />
+            {t('nav.new')}
+          </a>
+        )}
+      </div>
+      <div role="status" aria-atomic="true" id="feedback">
+        <div class="toast" hidden>
+          <span />
+          <button type="button" data-undo>
+            {t('form.undo')}
+          </button>
+          <button type="button" data-dismiss aria-label={t('form.close')}>
+            <Icon name="close" />
+          </button>
+        </div>
+      </div>
+      {person.role === 'admin' && (
+        <div
+          class="floating"
+          id="confirm"
+          popover="auto"
+          role="dialog"
+          aria-labelledby="question"
+          hidden
+        >
+          <p id="question" />
+          <div class="submit">
+            <button type="button" class="second">
+              {t('form.cancel')}
+            </button>
+            <button type="button" class="danger" />
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Layout({
+  view,
+  title,
+  children,
+}: {
+  view: View;
+  title: string;
+  children?: unknown;
+}) {
+  const { t, person } = view;
+  return (
+    <html lang={view.lang} data-theme={view.theme}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="color-scheme" content="light dark" />
-        <title>{title === t('app.name') ? title : `${title} · ${t('app.name')}`}</title>
+        <title>
+          {title} · {t('app.name')}
+        </title>
         <link rel="stylesheet" href={asset('styles.css')} />
-        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+        <link rel="icon" href={asset('icon.svg')} type="image/svg+xml" />
         <script src={asset('app.js')} defer />
+        {person && <script src={asset('pickers.js')} defer />}
       </head>
-      <body>
+      <body class={person ? 'workspace' : view.path === '/login' ? 'signin' : 'guest'}>
         <a class="skip" href="#content">
           {t('nav.skip')}
         </a>
-        <header class="top">
-          <a class="brand" href="/">
-            {t('app.name')}
-          </a>
-          {person && (
-            <nav aria-label={t('nav.main')}>
-              {link('/', 'search')}
-              {link(
-                '/queue',
-                'queue',
-                view.waiting > 0 ? <span class="count">{view.waiting}</span> : null,
-              )}
-              {link('/new', 'new')}
-              {person.role === 'admin' && link('/admin/people', 'admin')}
-            </nav>
-          )}
-        </header>
-        <main id="content">{children}</main>
-        {person && (
-          <footer class="bottom">
-            <span>{person.name}</span>
-            <form method="post" action="/lang">
-              <button
-                class="plain"
-                type="submit"
-                name="lang"
-                value={view.lang === 'en' ? 'pt-BR' : 'en'}
-              >
-                {t('nav.language')}
-              </button>
-            </form>
-            <form method="post" action="/auth/logout">
-              <button class="plain" type="submit">
-                {t('nav.signOut')}
-              </button>
-            </form>
-          </footer>
+        {person ? (
+          <Workspace view={view} title={title} />
+        ) : (
+          view.path !== '/login' && <Brand view={view} />
         )}
+        <main id="content">{children}</main>
       </body>
     </html>
   );

@@ -1,6 +1,7 @@
 import type { DecisionView, RevisionView } from '../decisions/read';
+import { Icon } from './icon';
 import { Layout, type View } from './layout';
-import { calendar, day, Flash, Prose, SafeLink, StatusBadge } from './parts';
+import { calendar, day, Flash, Picker, Prose, SafeLink, StatusBadge } from './parts';
 
 type Props = { view: View; d: DecisionView };
 type Children = { children?: unknown };
@@ -214,6 +215,7 @@ function People({ view, d }: Props) {
 }
 
 function Heading({ view, d }: Props) {
+  const { t } = view;
   return (
     <header class="heading">
       <p class="meta">
@@ -221,10 +223,27 @@ function Heading({ view, d }: Props) {
           {d.area} › {d.feature.name}
         </a>
         <StatusBadge view={view} status={d.status} />
+        <span class="steps" hidden>
+          {(['previous', 'next'] as const).map((direction) => {
+            const key = direction === 'previous' ? '[' : ']';
+            const label = t(`switch.${direction}`);
+            return (
+              <button
+                type="button"
+                aria-label={label}
+                aria-keyshortcuts={key}
+                data-tip={`${label}  ${key}`}
+              >
+                <Icon name={direction} />
+              </button>
+            );
+          })}
+        </span>
       </p>
-      <h1>
+      <h1 data-decision={d.number} data-switch={t('switch.title')}>
         <span class="number">D-{d.number}</span> {d.current.title || <Hidden view={view} />}
       </h1>
+      <Picker view={view} decisions />
     </header>
   );
 }

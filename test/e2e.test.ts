@@ -22,7 +22,16 @@ test('from old minutes to a replaced decision, with its past intact', async () =
 
   // An empty server: the administrator creates the first area.
   const asChefe = await webClient(app, db, chefe.id);
+  const member = await webClient(app, db, ana.id);
+  for (const path of ['/', '/new']) {
+    expect(await (await asChefe.get(path)).text()).toContain('href="/admin/areas"');
+    const html = await (await member.get(path)).text();
+    expect(html).toContain('Peça a um administrador');
+    expect(html).not.toContain('href="/admin/areas"');
+  }
   await asChefe.post('/admin/areas', { names: 'Loja' });
+  const form = await (await member.get('/new')).text();
+  expect(form).toMatch(/<details\b[^>]* open=""[^>]*>(?:(?!<\/details>)[\s\S])*name="new_feature"/);
 
   // Beto's agent.
   const store = fileStore(join(await mkdtemp(join(tmpdir(), 'dt-')), 'credentials.json'));
