@@ -1,10 +1,14 @@
 import { beforeAll, expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { createSession } from '../src/auth/sessions';
+import { dayOf } from '../src/dates';
 import type { Db } from '../src/db/client';
+import { auditLog, features } from '../src/db/schema';
 import { getDecision } from '../src/decisions/read';
 import { approve } from '../src/decisions/respond';
-import { agentClient, BASE, testApp } from './http-support';
+import { mergeFeatures } from '../src/taxonomy';
+import { agentClient, BASE, testApp, testEnv } from './http-support';
 import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
 
 let db: Db;
@@ -118,4 +122,33 @@ test('signing out ends the agent session', async () => {
   const mine = await agentClient(app, db, ana.id);
   expect((await mine('POST', '/logout')).status).toBe(200);
   expect((await mine('GET', '/me')).status).toBe(401);
+});
+
+const consultedOn = async (id: number) =>
+  (await db.select().from(features).where(eq(features.id, id)))[0]?.consultedOn;
+const today = () => dayOf(new Date(), testEnv().timezone);
+
+test('looking a feature up marks the day and nothing about the person', async () => {
+  const f = await makeFeature(db);
+  const before = await db.$count(auditLog);
+  const res = await call('POST', '/related', { text: 'cupom', featureId: f.id });
+  expect(res.status).toBe(200);
+  expect(await consultedOn(f.id)).toBe(today());
+  expect(await db.$count(auditLog)).toBe(before);
+});
+
+test('a lookup without a feature, or with an unknown one, marks nothing and still answers', async () => {
+  const f = await makeFeature(db);
+  expect((await call('POST', '/related', { text: 'cupom' })).status).toBe(200);
+  expect((await call('POST', '/related', { text: 'cupom', featureId: 999_999 })).status).toBe(200);
+  expect(await consultedOn(f.id)).toBeNull();
+});
+
+test('a lookup of a merged feature marks the one that stayed', async () => {
+  const [from, into] = [await makeFeature(db), await makeFeature(db)];
+  const chefe = await makePerson(db, { role: 'admin' });
+  await mergeFeatures(db, actorOf(chefe), from.id, into.id);
+  await call('POST', '/related', { text: 'cupom', featureId: from.id });
+  expect(await consultedOn(into.id)).toBe(today());
+  expect(await consultedOn(from.id)).toBeNull();
 });

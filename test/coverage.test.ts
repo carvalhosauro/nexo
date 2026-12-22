@@ -1,13 +1,15 @@
 import { beforeAll, expect, test } from 'bun:test';
-import { addBusinessDays, dayOf } from '../src/dates';
+import { eq } from 'drizzle-orm';
+import { addBusinessDays, dayOf, monthsBefore } from '../src/dates';
 import type { Db } from '../src/db/client';
+import { features } from '../src/db/schema';
 import { coverage } from '../src/decisions/coverage';
 import type { DraftInput } from '../src/decisions/draft';
 import { linkDecisions } from '../src/decisions/links';
 import { approve, contest } from '../src/decisions/respond';
 import { proposeRevocation, resolveRetirement, supersede } from '../src/decisions/retire';
 import { createDecision } from '../src/decisions/write';
-import { mergeFeatures } from '../src/taxonomy';
+import { markConsulted, mergeFeatures } from '../src/taxonomy';
 import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
 
 let db: Db;
@@ -167,4 +169,58 @@ test('the day of a moment depends on where people are', () => {
   const late = new Date('2026-03-13T01:30:00Z');
   expect(dayOf(late, 'UTC')).toBe('2026-03-13');
   expect(dayOf(late, 'America/Sao_Paulo')).toBe('2026-03-12');
+});
+
+test('months before a day end on a day that exists', () => {
+  expect(monthsBefore('2026-12-22', 6)).toBe('2026-06-22');
+  expect(monthsBefore('2026-08-31', 6)).toBe('2026-02-28');
+  expect(monthsBefore('2026-03-15', 6)).toBe('2025-09-15');
+});
+
+test('activity tells work without decisions from a feature that is only quiet', async () => {
+  const now = new Date('2026-12-22T12:00:00Z');
+  const cases = [
+    ['2026-05-22', '2026-12-12', 'unrecorded'],
+    [null, '2026-12-12', 'unrecorded'],
+    ['2026-05-22', '2026-11-12', 'idle'],
+    ['2026-05-22', null, 'idle'],
+    ['2026-10-22', '2026-12-12', null],
+    [null, null, null],
+    [null, '2026-11-12', null],
+    ['2026-06-22', '2026-12-12', null], // exactly six months is not more than six
+    ['2026-05-22', '2026-11-22', 'unrecorded'], // the 30th day still counts
+  ] as const;
+  for (const [decided, consulted, activity] of cases) {
+    const id = await feature();
+    if (decided) await inForce(id, { decidedOn: { date: decided, precision: 'day' } });
+    if (consulted) await markConsulted(db, id, consulted);
+    expect([decided, consulted, (await find(id, now)).activity]).toEqual([
+      decided,
+      consulted,
+      activity,
+    ]);
+  }
+});
+
+test('a feature with something waiting for an answer is not one without new decisions', async () => {
+  const id = await feature();
+  await markConsulted(db, id, dayOf(new Date(), 'UTC'));
+  expect((await find(id)).activity).toBe('unrecorded');
+  await record(id);
+  expect((await find(id)).activity).toBeNull();
+});
+
+test('merging keeps the most recent lookup day', async () => {
+  const dayAfterMerge = async (from: string | null, into: string | null) => {
+    const [a, b] = [await feature(), await feature()];
+    if (from) await markConsulted(db, a, from);
+    if (into) await markConsulted(db, b, into);
+    await mergeFeatures(db, actorOf(admin), a, b);
+    const [row] = await db.select().from(features).where(eq(features.id, b));
+    return row?.consultedOn;
+  };
+  expect(await dayAfterMerge('2026-12-10', '2026-11-01')).toBe('2026-12-10');
+  expect(await dayAfterMerge('2026-11-01', '2026-12-10')).toBe('2026-12-10');
+  expect(await dayAfterMerge('2026-11-01', null)).toBe('2026-11-01');
+  expect(await dayAfterMerge(null, null)).toBeNull();
 });

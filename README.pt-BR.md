@@ -89,6 +89,8 @@ o servidor recusa.
   pode ocultar o texto que não deveria estar ali, em todas as versões, mas não em mensagens já enviadas no
   Chat nem em backups.
 - Guarde o trecho que sustenta a decisão e o link da fonte, não o documento inteiro.
+- Para mostrar features em uso sem decisão nova, o servidor guarda o dia em que um agente consultou cada
+  feature pela última vez. Não guarda quem consultou nem o que perguntou.
 - **Administração → Exportar tudo** baixa todas as decisões em Markdown e JSON.
 - `GET /healthz` responde 200 quando o servidor e o banco estão no ar.
 

@@ -100,6 +100,10 @@ export async function mergeFeatures(
       select ${intoId}::int, name from feature_aliases where feature_id = ${fromId}
       union select ${intoId}::int, ${from.name}::text on conflict do nothing`);
     await tx.delete(featureAliases).where(eq(featureAliases.featureId, fromId));
+    await tx
+      .update(features)
+      .set({ consultedOn: sql`greatest(${features.consultedOn}, ${from.consultedOn}::date)` })
+      .where(eq(features.id, intoId));
     await tx.update(features).set({ mergedInto: intoId }).where(eq(features.id, fromId));
     await audit(tx, actor, 'merge', ['feature', fromId], { into: intoId });
   });
@@ -120,6 +124,19 @@ export async function getFeature(db: Db, id: number): Promise<FeatureRef & { are
     }
     next = row.f.mergedInto;
   }
+}
+
+/** Notes that an agent looked the feature up on that day. An unknown feature is ignored. */
+export async function markConsulted(db: Db, featureId: number, day: string): Promise<void> {
+  await db.execute(sql`
+    with recursive target(id, next) as (
+      select id, merged_into from features where id = ${featureId}
+      union all
+      select f.id, f.merged_into from features f join target on f.id = target.next
+    )
+    update features set consulted_on = ${day}::date
+    where id = (select id from target where next is null)
+      and (consulted_on is null or consulted_on < ${day}::date)`);
 }
 
 export type Context = {

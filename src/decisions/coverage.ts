@@ -1,5 +1,5 @@
 import { asc, eq, isNull, sql } from 'drizzle-orm';
-import { addBusinessDays, dayOf } from '../dates';
+import { addBusinessDays, dayOf, monthsBefore } from '../dates';
 import type { Db } from '../db/client';
 import { areas, decisions, features, revisions } from '../db/schema';
 import type { Status } from './types';
@@ -28,10 +28,16 @@ export type FeatureCoverage = {
   /** YYYY-MM-DD */
   lastDecision: string | null;
   gaps: Gap[];
+  /** 'unrecorded': agents look it up, but nothing new was decided. 'idle': only quiet. */
+  activity: 'unrecorded' | 'idle' | null;
 };
 
 /** An answer that takes longer than this many working days is late. */
 const LATE_AFTER = 5;
+/** Months without a decision before a feature counts as quiet. */
+const QUIET_AFTER = 6;
+/** Days during which a lookup by an agent counts as recent. */
+const IN_USE_FOR = 30;
 
 type Row = {
   number: number;
@@ -136,11 +142,34 @@ function settledOn(d: Row, timeZone: string): string[] {
   return d.status === 'revoked' && d.endedAt ? [decided, dayOf(d.endedAt, timeZone)] : [decided];
 }
 
+const PENDING: Status[] = ['open', 'awaiting', 'contested'];
+
+function activityOf(
+  rows: Row[],
+  last: string | null,
+  consultedOn: string | null,
+  now: Date,
+  timeZone: string,
+): FeatureCoverage['activity'] {
+  // Something is already on its way, even if nobody approved it yet.
+  if (rows.some((d) => PENDING.includes(d.status))) return null;
+  if (last && last >= monthsBefore(dayOf(now, timeZone), QUIET_AFTER)) return null;
+  const recently = dayOf(new Date(now.getTime() - IN_USE_FOR * 86_400_000), timeZone);
+  if (consultedOn && consultedOn >= recently) return 'unrecorded';
+  return last ? 'idle' : null;
+}
+
 /** How well each feature is covered, by area and name. Merged features are left out. */
 export async function coverage(db: Db, now: Date, timeZone: string): Promise<FeatureCoverage[]> {
   const [list, rows, conflicts, requests] = await Promise.all([
     db
-      .select({ id: features.id, name: features.name, areaId: areas.id, area: areas.name })
+      .select({
+        id: features.id,
+        name: features.name,
+        areaId: areas.id,
+        area: areas.name,
+        consultedOn: features.consultedOn,
+      })
       .from(features)
       .innerJoin(areas, eq(areas.id, features.areaId))
       .where(isNull(features.mergedInto))
@@ -151,21 +180,23 @@ export async function coverage(db: Db, now: Date, timeZone: string): Promise<Fea
   ]);
   const isLate = (r: Request) => addBusinessDays(new Date(r.since), LATE_AFTER, timeZone) < now;
   const late = new Map(requests.filter(isLate).map((r) => [r.number, r.pending]));
-  return list.map((f) => {
+  return list.map(({ consultedOn, ...f }) => {
     const own = rows.filter((d) => d.featureId === f.id);
     const gaps = own
       .flatMap((d) => gapsOf(d, { conflicts, late }))
       .sort((a, b) => GAPS.indexOf(a.kind) - GAPS.indexOf(b.kind));
+    const lastDecision =
+      own
+        .flatMap((d) => settledOn(d, timeZone))
+        .sort()
+        .at(-1) ?? null;
     return {
       ...f,
       decisions: own.length,
       health: healthOf(own, gaps),
-      lastDecision:
-        own
-          .flatMap((d) => settledOn(d, timeZone))
-          .sort()
-          .at(-1) ?? null,
+      lastDecision,
       gaps,
+      activity: activityOf(own, lastDecision, consultedOn, now, timeZone),
     };
   });
 }

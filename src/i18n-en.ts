@@ -163,6 +163,8 @@ export const en: Record<Key, string> = {
   'health.incomplete': 'Incomplete',
   'health.recorded': 'Recorded',
   'health.empty': 'No decisions',
+  'activity.unrecorded': 'In use, no new decision',
+  'activity.idle': 'Quiet',
 
   'timeline.hint': 'What was decided across the product, newest first.',
   'timeline.older': 'Older',

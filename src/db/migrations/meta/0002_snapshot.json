@@ -1,6 +1,6 @@
 {
-  "id": "7e41f873-21fe-43c0-a799-7dd93be13ee5",
-  "prevId": "bf05f1a0-ef5b-4b7e-8326-662ff263631d",
+  "id": "6df27522-5b18-4a6f-b5a1-a282234febc3",
+  "prevId": "b6de9d0e-c924-46da-bee1-0da7f8ed2b9a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -623,6 +623,12 @@
         "merged_into": {
           "name": "merged_into",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "consulted_on": {
+          "name": "consulted_on",
+          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

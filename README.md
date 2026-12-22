@@ -87,6 +87,8 @@ refuses it.
 - Every member reads every decision. Do not record personal data or secrets. An administrator can hide
   text that should not be there, in every version, but not in messages already sent to Chat or in backups.
 - Keep the quote that supports a decision and a link to the source, not the whole document.
+- To show features in use without new decisions, the server keeps the day an agent last looked each feature
+  up. It keeps neither who asked nor what they asked.
 - **Administration → Export everything** downloads every decision as Markdown and JSON.
 - `GET /healthz` answers 200 when the server and its database are up.
 

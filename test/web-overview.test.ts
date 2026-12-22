@@ -1,8 +1,10 @@
 import { beforeAll, expect, test } from 'bun:test';
 import type { Hono } from 'hono';
+import { dayOf } from '../src/dates';
 import type { Db } from '../src/db/client';
 import { approve } from '../src/decisions/respond';
 import { createDecision } from '../src/decisions/write';
+import { markConsulted } from '../src/taxonomy';
 import { makeView } from '../src/web/layout';
 import { ago } from '../src/web/parts';
 import { testApp, webClient } from './http-support';
@@ -144,4 +146,15 @@ test('the timeline has a menu item, shows the feature and says when nothing matc
   expect(main(await html(member, '/timeline'))).toContain(`href="/f/${f.id}"`);
   // Without a filter there is no single "last decision" to tell.
   expect(main(await html(member, '/timeline'))).not.toContain('Última decisão');
+});
+
+test('the features page tells a feature in use without decisions from a quiet one', async () => {
+  const [used, quiet] = [await makeFeature(db), await makeFeature(db)];
+  const old = { decidedOn: { date: '2024-05-01', precision: 'day' as const } };
+  for (const f of [used, quiet]) await inForce(f.id, old);
+  await markConsulted(db, used.id, dayOf(new Date(), 'UTC'));
+  const page = main(await html(member, '/features'));
+  const row = (id: number) => page.split('<li').find((li) => li.includes(`/f/${id}"`));
+  expect(row(used.id)).toContain('Em uso, sem decisão nova');
+  expect(row(quiet.id)).toContain('Parada');
 });

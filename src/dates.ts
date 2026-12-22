@@ -19,3 +19,11 @@ export const dayOf = (date: Date, timeZone: string) =>
     month: '2-digit',
     day: '2-digit',
   }).format(date);
+
+/** The same day n months earlier, or the last one of that month when it is shorter. */
+export function monthsBefore(day: string, n: number): string {
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month - n, 0)).getUTCDate();
+  const at = new Date(Date.UTC(year, month - 1 - n, Math.min(date, last)));
+  return at.toISOString().slice(0, 10);
+}

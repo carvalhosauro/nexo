@@ -1,5 +1,5 @@
 import { dayOf } from '../dates';
-import type { Health } from '../decisions/coverage';
+import type { FeatureCoverage, Health } from '../decisions/coverage';
 import type { DecisionSummary } from '../decisions/lists';
 import type { Status } from '../decisions/types';
 import { Icon } from './icon';
@@ -45,6 +45,15 @@ export function HealthBadge({ view, health }: { view: View; health: Health }) {
     </span>
   );
 }
+
+type Activity = NonNullable<FeatureCoverage['activity']>;
+
+export const ActivityNote = ({ view, activity }: { view: View; activity: Activity }) => (
+  <span class={`activity ${activity}`}>
+    <Icon name={activity === 'idle' ? 'history' : 'contested'} />
+    {view.t(`activity.${activity}`)}
+  </span>
+);
 
 /** One line of a list of decisions. */
 export function DecisionCard({

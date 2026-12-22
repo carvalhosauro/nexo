@@ -1,7 +1,7 @@
 import { type FeatureCoverage, newest } from '../decisions/coverage';
 import { Icon } from './icon';
 import { Layout, type View } from './layout';
-import { HealthBadge, LastDecision, SetupArea } from './parts';
+import { ActivityNote, HealthBadge, LastDecision, SetupArea } from './parts';
 
 type Props = { view: View; features: FeatureCoverage[]; now: Date };
 
@@ -22,12 +22,15 @@ function FeatureRow({
         </a>
         <HealthBadge view={view} health={f.health} />
       </div>
-      {f.decisions > 0 && (
+      {(f.decisions > 0 || f.activity) && (
         <p class="meta">
-          <span>
-            {view.t(f.decisions === 1 ? 'features.one' : 'features.many', { n: f.decisions })}
-          </span>
+          {f.decisions > 0 && (
+            <span>
+              {view.t(f.decisions === 1 ? 'features.one' : 'features.many', { n: f.decisions })}
+            </span>
+          )}
           {f.lastDecision && <LastDecision view={view} date={f.lastDecision} now={now} />}
+          {f.activity && <ActivityNote view={view} activity={f.activity} />}
         </p>
       )}
     </li>

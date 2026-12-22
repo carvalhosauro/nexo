@@ -161,6 +161,8 @@ export const pt = {
   'health.incomplete': 'Incompleta',
   'health.recorded': 'Registrada',
   'health.empty': 'Sem decisão',
+  'activity.unrecorded': 'Em uso, sem decisão nova',
+  'activity.idle': 'Parada',
 
   'timeline.hint': 'O que foi decidido no produto, do mais recente para o mais antigo.',
   'timeline.older': 'Mais antigas',

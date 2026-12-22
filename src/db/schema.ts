@@ -63,6 +63,8 @@ export const features = pgTable('features', {
     .references(() => areas.id),
   name: text('name').notNull(),
   mergedInto: integer('merged_into').references((): AnyPgColumn => features.id),
+  /** The day an agent last looked this feature up. Never who, nor what for. */
+  consultedOn: date('consulted_on'),
   createdAt: createdAt(),
 });
 

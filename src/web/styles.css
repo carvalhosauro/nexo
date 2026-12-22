@@ -670,6 +670,19 @@
     flex: 1 1 11rem;
     margin: 0;
   }
+  .activity {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .activity .icon {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .activity.unrecorded {
+    color: var(--wait);
+    font-weight: 500;
+  }
   .area-heading {
     display: flex;
     flex-wrap: wrap;

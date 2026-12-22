@@ -4,6 +4,7 @@ import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { pollDevice, startDevice } from '../auth/device';
 import { endSession, readSession } from '../auth/sessions';
+import { dayOf } from '../dates';
 import type { Db } from '../db/client';
 import { idempotencyKeys } from '../db/schema';
 import { draftSchema, linkSchema, parse } from '../decisions/draft';
@@ -15,7 +16,7 @@ import { type Actor, DomainError } from '../decisions/types';
 import { completeRationale, createDecision, reviseDecision } from '../decisions/write';
 import type { Deps } from '../deps';
 import type { Person } from '../people';
-import { createFeature, listContext } from '../taxonomy';
+import { createFeature, listContext, markConsulted } from '../taxonomy';
 
 type Vars = { Variables: { actor: Actor; person: Person; token: string } };
 
@@ -133,7 +134,14 @@ export function apiRoutes({ db, env, embedder }: Deps): Hono<Vars> {
       z.object({ text: z.string().min(1), featureId: id.optional() }),
       await json(c),
     );
-    return c.json({ decisions: (await findRelated(db, embedder, input)).map(withUrl) });
+    const decisions = (await findRelated(db, embedder, input)).map(withUrl);
+    if (input.featureId) {
+      // The answer matters more than the note about it.
+      await markConsulted(db, input.featureId, dayOf(new Date(), env.timezone)).catch((e) =>
+        console.error('markConsulted', e),
+      );
+    }
+    return c.json({ decisions });
   });
 
   app.post('/features', async (c) => {
