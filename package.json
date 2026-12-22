@@ -13,6 +13,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit",
+    "build:cli": "bun build src/cli/main.ts --target=node --format=esm --minify-whitespace --minify-syntax --outfile=plugin/dist/cli.mjs",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
