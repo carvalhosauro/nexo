@@ -31,6 +31,13 @@ const paths = {
   moon: 'M21 13A9 9 0 1 1 11 3a8 8 0 0 0 10 10Z',
 };
 
+/** The same icon placed inside a drawing. */
+export const DrawnIcon = (p: { name: keyof typeof paths; x: number; y: number; size: number }) => (
+  <svg x={p.x} y={p.y} width={p.size} height={p.size} viewBox="0 0 24 24" aria-hidden="true">
+    <path d={paths[p.name]} />
+  </svg>
+);
+
 export function Icon({ name }: { name: keyof typeof paths }) {
   return (
     <svg class={`icon icon-${name}`} viewBox="0 0 24 24" aria-hidden="true">

@@ -30,7 +30,7 @@ export function StatusBadge({ view, status }: { view: View; status: Status }) {
   );
 }
 
-const HEALTH_ICONS = {
+export const HEALTH_ICONS = {
   disputed: 'contested',
   incomplete: 'awaiting',
   recorded: 'in_force',
@@ -39,7 +39,7 @@ const HEALTH_ICONS = {
 
 export function HealthBadge({ view, health }: { view: View; health: Health }) {
   return (
-    <span class={`status ${health}`}>
+    <span class={`status health-${health}`}>
       <Icon name={HEALTH_ICONS[health]} />
       {view.t(`health.${health}`)}
     </span>

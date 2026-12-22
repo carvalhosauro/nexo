@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { coverage, newest } from '../decisions/coverage';
+import { coverage, featureLinks, newest } from '../decisions/coverage';
 import { featureTimeline, productTimeline } from '../decisions/timeline';
 import type { Deps } from '../deps';
 import { getFeature, listContext } from '../taxonomy';
@@ -8,6 +8,7 @@ import type { WebVars } from './auth';
 import { FeaturePage } from './feature';
 import { FeaturesPage } from './features';
 import { document } from './layout';
+import { MapPage } from './map-page';
 import { optionalId, pathId } from './request';
 import { TimelinePage } from './timeline-page';
 
@@ -21,14 +22,22 @@ const filterSchema = z.object({
 export function overviewRoutes({ db, env }: Deps): Hono<WebVars> {
   const web = new Hono<WebVars>();
 
-  web.get('/features', async (c) => {
+  async function overview() {
     const now = new Date();
     const [features, { areas }] = await Promise.all([
       coverage(db, now, env.timezone),
       listContext(db),
     ]);
-    const hasAreas = areas.length > 0;
-    return c.html(document(<FeaturesPage view={c.get('view')} {...{ features, hasAreas, now }} />));
+    return { features, hasAreas: areas.length > 0, now };
+  }
+
+  web.get('/features', async (c) =>
+    c.html(document(<FeaturesPage view={c.get('view')} {...(await overview())} />)),
+  );
+
+  web.get('/features/map', async (c) => {
+    const [seen, links] = await Promise.all([overview(), featureLinks(db)]);
+    return c.html(document(<MapPage view={c.get('view')} links={links} {...seen} />));
   });
 
   web.get('/timeline', async (c) => {

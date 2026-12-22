@@ -1,8 +1,12 @@
 import { beforeAll, expect, test } from 'bun:test';
+import { eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { dayOf } from '../src/dates';
 import type { Db } from '../src/db/client';
+import { retirements } from '../src/db/schema';
+import { linkDecisions } from '../src/decisions/links';
 import { approve } from '../src/decisions/respond';
+import { proposeRevocation } from '../src/decisions/retire';
 import { createDecision } from '../src/decisions/write';
 import { markConsulted } from '../src/taxonomy';
 import { makeView } from '../src/web/layout';
@@ -157,4 +161,69 @@ test('the features page tells a feature in use without decisions from a quiet on
   const row = (id: number) => page.split('<li').find((li) => li.includes(`/f/${id}"`));
   expect(row(used.id)).toContain('Em uso, sem decisão nova');
   expect(row(quiet.id)).toContain('Parada');
+});
+
+test('everything on the map is also in text', async () => {
+  const f = await makeFeature(db, { name: 'Gorjeta', area: 'Conta' });
+  const base = await makeFeature(db, { name: 'Taxa', area: 'Conta' });
+  const recent = {
+    decidedOn: { date: dayOf(new Date(), 'America/Sao_Paulo'), precision: 'day' as const },
+  };
+  const d = await inForce(f.id, recent);
+  const other = await inForce(base.id, recent);
+  await linkDecisions(db, actorOf(ana), d.number, other.number, 'depends_on');
+  const page = main(await html(member, '/features/map'));
+  const node = new RegExp(`<a[^>]*href="/f/${f.id}"[^>]*aria-label="([^"]*)"`).exec(page)?.[1];
+  expect(node).toMatch(/^Gorjeta: Registrada, 1 decisão, última decisão hoje$/i);
+  const summary = page.split(`id="node-${f.id}"`)[1]?.split('id="node-')[0] ?? '';
+  expect(summary).toContain('Gorjeta');
+  expect(summary).toContain('Registrada');
+  expect(summary).toMatch(/Depende de[\s\S]*Taxa/);
+  expect(summary).toContain(`href="/f/${f.id}"`);
+  expect(page).toContain('Só aparecem features cadastradas');
+});
+
+test('a hostile or long name is cut in the drawing and whole in the summary', async () => {
+  const name = '<script>alert(1)</script> Cadastro de produtos';
+  const f = await makeFeature(db, { name });
+  const page = main(await html(member, '/features/map'));
+  expect(page).not.toContain('<script>alert');
+  expect(page).toContain('&lt;script&gt;alert(1)&lt;…');
+  const summary = page.split(`id="node-${f.id}"`)[1] ?? '';
+  expect(summary).toContain('Cadastro de produtos');
+});
+
+test('each missing item leads to what fixes it', async () => {
+  const [empty, late] = [await makeFeature(db), await makeFeature(db)];
+  const why = await inForce(late.id, { title: 'Falta o motivo', rationale: null });
+  const old = await inForce(late.id, { title: 'Pedido parado' });
+  const { retirementId } = await proposeRevocation(db, actorOf(ana), old.number, 'Saiu do ar');
+  await db
+    .update(retirements)
+    .set({ createdAt: new Date(Date.now() - 15 * 86_400_000) })
+    .where(eq(retirements.id, retirementId));
+  const page = main(await html(member, '/features/map'));
+  const list = page.slice(page.indexOf('O que falta'), page.indexOf('<svg class="map"'));
+  const item = (href: string) =>
+    list.split('<li').find((li) => li.includes(`href="${href}"`)) ?? '';
+  expect(item(`/new?feature=${empty.id}`)).toContain('Registrar decisão');
+  expect(item(`/d/${why.number}`)).toContain('Completar o porquê');
+  expect(item(`/d/${old.number}`)).toContain('falta: Ana');
+});
+
+test('nothing registered: the page explains instead of drawing an empty map', async () => {
+  const fresh = await testDb();
+  const someone = await makePerson(fresh, { lang: 'pt-BR' });
+  const client = await webClient(testApp(fresh), fresh, someone.id);
+  const page = main(await html(client, '/features/map'));
+  expect(page).toContain('Peça a um administrador');
+  expect(page).not.toContain('class="map"');
+});
+
+test('list and map lead to each other', async () => {
+  await makeFeature(db);
+  expect(main(await html(member, '/features'))).toMatch(/href="\/features\/map"/);
+  expect(main(await html(member, '/features/map'))).toMatch(
+    /href="\/features\/map" aria-current="page"/,
+  );
 });

@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { addBusinessDays, dayOf, monthsBefore } from '../src/dates';
 import type { Db } from '../src/db/client';
 import { features } from '../src/db/schema';
-import { coverage } from '../src/decisions/coverage';
+import { coverage, featureLinks } from '../src/decisions/coverage';
 import type { DraftInput } from '../src/decisions/draft';
 import { linkDecisions } from '../src/decisions/links';
 import { approve, contest } from '../src/decisions/respond';
@@ -223,4 +223,20 @@ test('merging keeps the most recent lookup day', async () => {
   expect(await dayAfterMerge('2026-11-01', '2026-12-10')).toBe('2026-12-10');
   expect(await dayAfterMerge('2026-11-01', null)).toBe('2026-11-01');
   expect(await dayAfterMerge(null, null)).toBeNull();
+});
+
+test('links join features, not decisions of the same one', async () => {
+  const [a, b] = [await feature(), await feature()];
+  const [x, y, z] = [await inForce(a), await inForce(a), await inForce(b)];
+  const between = async () =>
+    (await featureLinks(db)).filter((l) => [a, b].includes(l.from) || [a, b].includes(l.to));
+  await linkDecisions(db, actorOf(ana), x.number, y.number, 'depends_on');
+  expect(await between()).toEqual([]);
+  await linkDecisions(db, actorOf(ana), x.number, z.number, 'depends_on');
+  await linkDecisions(db, actorOf(ana), y.number, z.number, 'depends_on');
+  expect(await between()).toEqual([{ from: a, to: b, kind: 'depends_on' }]);
+  await linkDecisions(db, actorOf(ana), z.number, x.number, 'conflicts_with');
+  expect(await between()).toHaveLength(2);
+  await revoke(z.number);
+  expect(await between()).toEqual([]);
 });

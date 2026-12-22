@@ -109,6 +109,22 @@ for (const button of document.querySelectorAll('[popovertarget]:not([popovertarg
     setOrigin(document.getElementById(button.getAttribute('popovertarget')), button),
   );
 }
+// A place on the map opens its summary. Without this, or in a new tab, it opens the feature.
+for (const link of document.querySelectorAll('[data-pop]')) {
+  link.addEventListener('click', (event) => {
+    const pop = document.getElementById(link.dataset.pop);
+    if (!pop.showPopover || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    setOrigin(pop, link);
+    pop.showPopover();
+    pop.querySelector('button').focus({ preventScroll: true });
+    pop.addEventListener(
+      'toggle',
+      () => pop.contains(document.activeElement) || link.focus({ preventScroll: true }),
+      { once: true, capture: true },
+    );
+  });
+}
 for (const head of document.querySelectorAll('.pop-head')) {
   const pop = head.parentElement;
   let start = null;

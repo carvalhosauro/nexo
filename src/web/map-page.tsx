@@ -1,0 +1,164 @@
+import {
+  type FeatureCoverage,
+  type FeatureLink,
+  type Gap,
+  type Todo,
+  todos,
+} from '../decisions/coverage';
+import { FeaturesFrame } from './features';
+import { Icon } from './icon';
+import type { View } from './layout';
+import { CoverageMap } from './map';
+import { ActivityNote, HealthBadge, LastDecision } from './parts';
+
+type Props = { view: View; features: FeatureCoverage[]; links: FeatureLink[]; now: Date };
+
+const HEALTHS = ['disputed', 'incomplete', 'recorded', 'empty'] as const;
+
+function Missing({ view, gap }: { view: View; gap: Gap }) {
+  if (gap.pending.length === 0) return null;
+  return <span class="missing">{view.t('missing', { names: gap.pending.join(', ') })}</span>;
+}
+
+/** One thing missing. The whole line leads to where it is solved. */
+function Item({ view, todo }: { view: View; todo: Todo }) {
+  const { feature: f, kind } = todo;
+  const gap = 'gap' in todo ? todo.gap : null;
+  const title = gap ? `D-${gap.number} ${gap.title || view.t('decision.redacted')}` : f.name;
+  return (
+    <li class="row">
+      <a class="row-title" href={gap ? `/d/${gap.number}` : `/new?feature=${f.id}`}>
+        {title}
+      </a>
+      <p class="meta">
+        <a href={`/f/${f.id}`}>{gap ? `${f.area} › ${f.name}` : f.area}</a>
+        {gap && <Missing view={view} gap={gap} />}
+        <span class="fix">
+          {view.t(`fix.${kind}`)} <Icon name="arrow" />
+        </span>
+      </p>
+    </li>
+  );
+}
+
+function Todos({ view, features }: { view: View; features: FeatureCoverage[] }) {
+  const { t } = view;
+  const list = todos(features);
+  const kinds = [...new Set(list.map((x) => x.kind))];
+  return (
+    <section class="todos">
+      <h2>{t('todo.title')}</h2>
+      {list.length === 0 && <p class="soft">{t('todo.nothing')}</p>}
+      {kinds.map((kind) => {
+        const own = list.filter((x) => x.kind === kind);
+        return (
+          <>
+            <h3 class="list-heading">
+              {t(`todo.${kind}`)} <span>{own.length}</span>
+            </h3>
+            {kind === 'unrecorded' && <p class="soft">{t('todo.unrecordedHint')}</p>}
+            <ul class="rows">
+              {own.map((todo) => (
+                <Item view={view} todo={todo} />
+              ))}
+            </ul>
+          </>
+        );
+      })}
+    </section>
+  );
+}
+
+function Joined(props: { label: string; ids: number[]; features: FeatureCoverage[] }) {
+  const joined = props.features.filter((f) => props.ids.includes(f.id));
+  if (joined.length === 0) return null;
+  return (
+    <p>
+      {props.label}: {joined.map((f) => f.name).join(', ')}
+    </p>
+  );
+}
+
+/** What a node says when it is opened. */
+function Summary({ view, features, links, now, feature: f }: Props & { feature: FeatureCoverage }) {
+  const { t } = view;
+  const others = (kind: FeatureLink['kind'], side: 'from' | 'to') =>
+    links
+      .filter((l) => l.kind === kind && l[side] === f.id)
+      .map((l) => (side === 'from' ? l.to : l.from));
+  const missing = todos([f]);
+  const conflicts = [...others('conflicts_with', 'from'), ...others('conflicts_with', 'to')];
+  return (
+    <div popover="auto" id={`node-${f.id}`} class="pop" role="dialog" aria-label={f.name}>
+      <div class="pop-head">
+        <h2>{f.name}</h2>
+        <button
+          type="button"
+          class="plain"
+          popovertarget={`node-${f.id}`}
+          popovertargetaction="hide"
+        >
+          {t('form.close')}
+        </button>
+      </div>
+      <p class="meta">
+        <HealthBadge view={view} health={f.health} />
+        {f.activity && <ActivityNote view={view} activity={f.activity} />}
+        {f.lastDecision && <LastDecision view={view} date={f.lastDecision} now={now} />}
+      </p>
+      <Joined label={t('map.depends')} ids={others('depends_on', 'from')} features={features} />
+      <Joined label={t('map.dependedOn')} ids={others('depends_on', 'to')} features={features} />
+      <Joined label={t('map.conflicts')} ids={conflicts} features={features} />
+      {missing.length > 0 && (
+        <ul class="rows">
+          {missing.map((todo) => (
+            <Item view={view} todo={todo} />
+          ))}
+        </ul>
+      )}
+      <a class="button" href={`/f/${f.id}`}>
+        {t('map.open')}
+      </a>
+    </div>
+  );
+}
+
+function Legend({ view }: { view: View }) {
+  const { t } = view;
+  return (
+    <div class="legend">
+      <p class="meta">
+        {HEALTHS.map((health) => (
+          <HealthBadge view={view} health={health} />
+        ))}
+        <span class="line depends_on">{t('map.depends')}</span>
+        <span class="line conflicts_with">{t('map.conflicts')}</span>
+      </p>
+      <p class="soft">
+        {t('map.size')} {t('map.hint')}
+      </p>
+    </div>
+  );
+}
+
+export function MapPage(props: Props & { hasAreas: boolean }) {
+  const { view, features, links, now, hasAreas } = props;
+  return (
+    <FeaturesFrame view={view} hasAreas={hasAreas} hasFeatures={features.length > 0}>
+      <div class="coverage">
+        <Todos view={view} features={features} />
+        <details class="map-box" open>
+          <summary>{view.t('map.title')}</summary>
+          <Legend view={view} />
+          {/* It scrolls on its own, so the keyboard has to reach it. */}
+          <section class="map-scroll" tabindex={0} aria-label={view.t('map.title')}>
+            <CoverageMap {...{ view, features, links, now }} />
+          </section>
+        </details>
+      </div>
+      {features.map((feature) => (
+        <Summary {...{ view, features, links, now, feature }} />
+      ))}
+    </FeaturesFrame>
+  );
+}

@@ -69,9 +69,19 @@ const NoFeatures = ({ view: { t } }: { view: View }) => (
   </section>
 );
 
-export function FeaturesPage({ view, features, hasAreas, now }: Props & { hasAreas: boolean }) {
-  const { t, person } = view;
-  const areas = [...new Set(features.map((f) => f.areaId))];
+/** What the list and the map share: title, tabs and what to do when there is nothing yet. */
+export function FeaturesFrame(props: {
+  view: View;
+  hasAreas: boolean;
+  hasFeatures: boolean;
+  children?: unknown;
+}) {
+  const { view, hasAreas, hasFeatures, children } = props;
+  const { t, person, path } = view;
+  const tabs = [
+    ['/features', 'features.list'],
+    ['/features/map', 'features.map'],
+  ] as const;
   return (
     <Layout view={view} title={t('nav.features')}>
       <header class="heading">
@@ -82,10 +92,28 @@ export function FeaturesPage({ view, features, hasAreas, now }: Props & { hasAre
         )}
       </header>
       {!hasAreas && <SetupArea view={view} />}
-      {hasAreas && features.length === 0 && <NoFeatures view={view} />}
+      {hasAreas && !hasFeatures && <NoFeatures view={view} />}
+      {hasFeatures && (
+        <nav class="tabs" aria-label={t('nav.features')}>
+          {tabs.map(([href, key]) => (
+            <a href={href} aria-current={path === href ? 'page' : undefined}>
+              {t(key)}
+            </a>
+          ))}
+        </nav>
+      )}
+      {hasFeatures && children}
+    </Layout>
+  );
+}
+
+export function FeaturesPage({ view, features, hasAreas, now }: Props & { hasAreas: boolean }) {
+  const areas = [...new Set(features.map((f) => f.areaId))];
+  return (
+    <FeaturesFrame view={view} hasAreas={hasAreas} hasFeatures={features.length > 0}>
       {areas.map((id) => (
         <AreaSection view={view} now={now} features={features.filter((f) => f.areaId === id)} />
       ))}
-    </Layout>
+    </FeaturesFrame>
   );
 }

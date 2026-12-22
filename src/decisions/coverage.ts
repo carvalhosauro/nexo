@@ -9,7 +9,7 @@ export type Health = 'disputed' | 'incomplete' | 'recorded' | 'empty';
 /** What a feature may lack, most serious first. */
 const GAPS = ['contested', 'conflict', 'waiting', 'no_rationale', 'open'] as const;
 
-type Gap = {
+export type Gap = {
   kind: (typeof GAPS)[number];
   number: number;
   title: string;
@@ -24,6 +24,7 @@ export type FeatureCoverage = {
   area: string;
   /** Every decision, replaced ones included. */
   decisions: number;
+  inForce: number;
   health: Health;
   /** YYYY-MM-DD */
   lastDecision: string | null;
@@ -193,6 +194,7 @@ export async function coverage(db: Db, now: Date, timeZone: string): Promise<Fea
     return {
       ...f,
       decisions: own.length,
+      inForce: own.filter((d) => d.status === 'in_force').length,
       health: healthOf(own, gaps),
       lastDecision,
       gaps,
@@ -207,3 +209,37 @@ export const newest = (features: FeatureCoverage[]): string | null =>
     .flatMap((f) => f.lastDecision ?? [])
     .sort()
     .at(-1) ?? null;
+
+export type FeatureLink = { from: number; to: number; kind: 'depends_on' | 'conflicts_with' };
+
+/** Features joined by their decisions, each pair once. Decisions that ended join nothing. */
+export async function featureLinks(db: Db): Promise<FeatureLink[]> {
+  return db.execute<FeatureLink>(sql`
+    select distinct l.kind,
+      case when l.kind = 'depends_on' then x.feature_id
+        else least(x.feature_id, y.feature_id) end as "from",
+      case when l.kind = 'depends_on' then y.feature_id
+        else greatest(x.feature_id, y.feature_id) end as "to"
+    from decision_links l
+    join decisions x on x.id = l.from_id and x.status not in ('superseded', 'revoked')
+    join decisions y on y.id = l.to_id and y.status not in ('superseded', 'revoked')
+    where x.feature_id <> y.feature_id
+    order by "from", "to", l.kind`);
+}
+
+export type Todo =
+  | { kind: 'unrecorded' | 'empty'; feature: FeatureCoverage }
+  | { kind: Gap['kind']; feature: FeatureCoverage; gap: Gap };
+
+const ORDER: Todo['kind'][] = ['unrecorded', ...GAPS, 'empty'];
+
+/** Everything missing, most urgent first. */
+export function todos(features: FeatureCoverage[]): Todo[] {
+  return features
+    .flatMap((feature): Todo[] => {
+      const gaps = feature.gaps.map((gap) => ({ kind: gap.kind, feature, gap }));
+      if (feature.activity === 'unrecorded') return [{ kind: 'unrecorded', feature }, ...gaps];
+      return feature.health === 'empty' ? [{ kind: 'empty', feature }] : gaps;
+    })
+    .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+}

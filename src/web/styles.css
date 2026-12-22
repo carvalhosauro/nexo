@@ -264,15 +264,15 @@
     height: 0.9rem;
     stroke-width: 2.1;
   }
-  .status:is(.in_force, .recorded),
+  .status:is(.in_force, .health-recorded),
   .views .in_force .icon {
     color: var(--good);
   }
-  .status:is(.awaiting, .incomplete),
+  .status:is(.awaiting, .health-incomplete),
   .views .awaiting .icon {
     color: var(--wait);
   }
-  .status:is(.contested, .disputed),
+  .status:is(.contested, .health-disputed),
   .views .contested .icon {
     color: var(--bad);
   }
@@ -904,6 +904,158 @@
   }
   .timeline + .button {
     margin-top: 1rem;
+  }
+}
+
+@layer map {
+  .map {
+    display: block;
+    height: auto;
+    font-size: 13px;
+  }
+  .map-scroll {
+    overflow-x: auto;
+    border-radius: 10px;
+  }
+  .map-box summary {
+    font-size: 1.1rem;
+    font-weight: 600;
+    letter-spacing: -0.018em;
+  }
+  .legend {
+    margin: 0.75rem 0 1rem;
+  }
+  .legend .soft {
+    font-size: 0.875rem;
+  }
+  .map .area {
+    fill: var(--rail);
+    stroke: var(--line);
+  }
+  .area-name {
+    fill: var(--ink);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .area-count {
+    fill: var(--soft);
+    font-size: 12px;
+  }
+  .map .node {
+    color: var(--soft);
+    cursor: pointer;
+    outline: 0;
+  }
+  .map .health-recorded {
+    color: var(--good);
+  }
+  .map .health-incomplete {
+    color: var(--wait);
+  }
+  .map .health-disputed {
+    color: var(--bad);
+  }
+  /* Keeps a name readable where a line crosses it. */
+  .map text {
+    paint-order: stroke;
+    stroke: var(--rail);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+  .pop > .rows + .button {
+    margin-top: 1rem;
+  }
+  .map .hit {
+    fill: transparent;
+    rx: 8px;
+  }
+  .map circle {
+    fill: color-mix(in srgb, currentColor 16%, var(--paper));
+    stroke: currentColor;
+    stroke-width: 1.5;
+  }
+  .map .health-empty circle {
+    fill: var(--rail);
+    stroke-dasharray: 4 3;
+  }
+  .map .idle :is(circle, svg) {
+    opacity: 0.5;
+  }
+  .map .unrecorded circle {
+    stroke-width: 3.5;
+  }
+  .map .node path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .map .node text {
+    fill: var(--ink);
+    text-anchor: middle;
+  }
+  .map .node:hover .hit,
+  .map .node:focus-visible .hit {
+    fill: color-mix(in srgb, var(--soft) 12%, transparent);
+  }
+  .map .node:focus-visible .hit {
+    stroke: var(--link);
+    stroke-width: 2;
+  }
+  .map line {
+    stroke: var(--soft);
+    stroke-width: 1.5;
+    opacity: 0.7;
+  }
+  .map line.conflicts_with {
+    stroke: var(--bad);
+    stroke-dasharray: 6 4;
+    opacity: 1;
+  }
+  .line::before {
+    content: "";
+    display: inline-block;
+    width: 1.5rem;
+    margin-right: 0.4rem;
+    vertical-align: middle;
+    border-top: 2px solid var(--soft);
+  }
+  .line.conflicts_with::before {
+    border-top: 2px dashed var(--bad);
+  }
+  .todos h2 {
+    margin-top: 0;
+  }
+  .todos .list-heading {
+    margin: 1.5rem 0 0.5rem;
+  }
+  .fix {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--link);
+  }
+  .fix .icon {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  @media (min-width: 80rem) {
+    .coverage {
+      display: grid;
+      grid-template-columns: 17rem minmax(0, 1fr);
+      gap: 2.5rem;
+      align-items: start;
+    }
+    .map {
+      max-width: 100%;
+    }
+    .map-box summary {
+      pointer-events: none;
+      list-style: none;
+      padding: 0;
+      color: inherit;
+    }
   }
 }
 
