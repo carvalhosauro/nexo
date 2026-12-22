@@ -2,7 +2,8 @@
 
 ## Source of truth
 
-Active · 2026-12-22. Covers sign-in, decisions, review queue, editing and administration.
+Active · 2026-12-22. Covers sign-in, decisions, features, timeline, coverage map, review queue,
+editing and administration.
 The product model comes from README.pt-BR.md, src/web/routes.tsx and src/decisions/read.ts.
 Existing behavior is documented in test/web-read.test.ts, test/web-write.test.ts and src/web/app.js.
 The visual direction takes inspiration from Linear. See the local demo in
@@ -33,7 +34,8 @@ contest exact revisions, often on a phone. Administrators organize features and 
 ## Information architecture
 
 Use a persistent workspace sidebar on desktop and compact labeled navigation on mobile.
-Keep decisions at /, pending work at /queue and creation at /new. Expose /admin only to admins.
+Keep decisions at /, features at /features, their map at /features/map, recent changes at /timeline,
+pending work at /queue and creation at /new. A feature at /f/:id shows its own timeline. Expose /admin only to admins.
 Group language and sign-out with the current account. Keep filters in shareable URLs.
 Lead detail pages with status, title, choice and rationale, then participants and history.
 
@@ -65,6 +67,16 @@ distinct symbols and words.
 src/web/styles.css owns tokens and responsive rules. Layout owns navigation, branding and the
 account menu. Reuse DecisionCard, StatusBadge, Select, Flash, Pop and existing form controls.
 Search groups the query, filters and result count. Preserve plain form submission.
+
+## Coverage map
+
+The server draws the map as SVG, so it works without scripts and under the strict CSP. A circle grows
+with the number of decisions. Its color, icon and accessible name give the health; an outline alone
+means no decisions, a faded circle means quiet and a thick one means in use without a recent decision.
+Solid lines are dependencies and dashed lines are conflicts. “O que falta” comes first in the page and
+says in text everything that needs work. A click opens a summary; without scripts it opens the feature.
+Order comes from ids, so the drawing does not move when a feature is renamed. Never show who
+looked a feature up.
 
 ## Accessibility
 
@@ -107,6 +119,8 @@ authenticated and anonymous flows, including native forms without JavaScript.
 | Decisions and revisions  | Search, filter, create, edit, open history and copy a link. Mark superseded and revoked items and retain their audit trail. |
 | Reviews and dependencies | Approve, contest, acknowledge, link or unlink. Show pending work in the queue and a finished state when it clears.          |
 | Areas and features       | Add areas, create a feature while writing a decision, rename or merge in administration. Confirm merges and redactions.     |
+| Features and coverage    | List by area or see the map. Show health, the last decision, quiet features and those in use without a recent decision.     |
+| Timelines                | Read the story of a decision, a feature or the product. Filter by area and feature, load older months.                      |
 | People                   | Invite, change role, deactivate or reactivate. Show inactive membership and confirm loss of access.                         |
 | Drafts and preferences   | Expand optional inputs, add rows, flag invalid fields, protect unsaved work, switch language and undo theme changes.        |
 

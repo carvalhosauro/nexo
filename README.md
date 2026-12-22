@@ -11,6 +11,10 @@ and **why**, even weeks after a feature shipped.
   each approval points at the exact text that person saw.
 - **Nothing is lost.** A decision is never edited over: it gets a new version or a successor. Whoever
   approved the old one has to agree before it is replaced.
+- **Shows how you got here.** Every decision tells where it came from, and a timeline shows what
+  changed in the product, in the month it was decided.
+- **Shows what is missing.** A map of your features points out conflicts, missing reasons, quiet areas
+  and what agents use without a recent decision.
 - **Never makes up a reason.** When nobody knows why, the decision says so and names who can answer.
 
 One server per organization, self-hosted. No language model runs on the server. Search uses words and

@@ -11,6 +11,10 @@ e **por quê**, mesmo semanas depois da entrega.
   aprovação aponta para o texto exato que ela viu.
 - **Nada se perde.** Uma decisão nunca é sobrescrita: ganha uma versão nova ou uma substituta. Quem
   aprovou a antiga precisa concordar com a troca.
+- **Mostra o caminho.** Cada decisão conta de onde veio, e uma linha do tempo mostra o que mudou no
+  produto, no mês em que foi decidido.
+- **Mostra o que falta.** Um mapa das features aponta conflitos, porquês pendentes, áreas paradas e o
+  que os agentes usam sem decisão nova.
 - **Nunca inventa o motivo.** Quando ninguém sabe o porquê, a decisão diz isso e mostra quem pode
   responder.
 
