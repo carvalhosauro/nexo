@@ -1,3 +1,5 @@
+import { dayOf } from '../dates';
+import type { Health } from '../decisions/coverage';
 import type { DecisionSummary } from '../decisions/lists';
 import type { Status } from '../decisions/types';
 import { Icon } from './icon';
@@ -24,6 +26,22 @@ export function StatusBadge({ view, status }: { view: View; status: Status }) {
     <span class={`status ${status}`}>
       <Icon name={status} />
       {view.t(`status.${status}`)}
+    </span>
+  );
+}
+
+const HEALTH_ICONS = {
+  disputed: 'contested',
+  incomplete: 'awaiting',
+  recorded: 'in_force',
+  empty: 'open',
+} as const;
+
+export function HealthBadge({ view, health }: { view: View; health: Health }) {
+  return (
+    <span class={`status ${health}`}>
+      <Icon name={HEALTH_ICONS[health]} />
+      {view.t(`health.${health}`)}
     </span>
   );
 }
@@ -172,6 +190,30 @@ export function calendar(view: View, date: string, precision: 'day' | 'month'): 
     precision === 'month' ? { month: 'long', year: 'numeric' } : { dateStyle: 'medium' };
   return new Intl.DateTimeFormat(view.lang, { ...options, timeZone: 'UTC' }).format(
     new Date(`${date}T12:00:00Z`),
+  );
+}
+
+/** How long ago a calendar date was, in the largest unit that fits: "há 8 meses". */
+export function ago(view: View, date: string, now: Date): string {
+  const today = dayOf(now, view.timezone);
+  const [y = 0, m = 0, d = 0] = today.split('-').map(Number);
+  const [year = 0, month = 0, dayOfMonth = 0] = date.split('-').map(Number);
+  const months = (y - year) * 12 + m - month - (d < dayOfMonth ? 1 : 0);
+  if (months < 1) {
+    const days = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+    return new Intl.RelativeTimeFormat(view.lang, { numeric: 'auto' }).format(days, 'day');
+  }
+  const relative = new Intl.RelativeTimeFormat(view.lang);
+  return months < 12
+    ? relative.format(-months, 'month')
+    : relative.format(-Math.floor(months / 12), 'year');
+}
+
+export function LastDecision({ view, date, now }: { view: View; date: string; now: Date }) {
+  return (
+    <time datetime={date} title={calendar(view, date, 'day')}>
+      {view.t('features.last', { ago: ago(view, date, now) })}
+    </time>
   );
 }
 

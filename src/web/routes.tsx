@@ -8,13 +8,13 @@ import { z } from 'zod';
 import { readSession } from '../auth/sessions';
 import { confirmLink, readLink } from '../chat/link';
 import { people } from '../db/schema';
-import { featureTimeline, myQueue } from '../decisions/lists';
+import { myQueue } from '../decisions/lists';
 import { searchDecisions } from '../decisions/search';
 import { DomainError } from '../decisions/types';
 import type { Deps } from '../deps';
 import { STATUS } from '../http/status';
 import { translateError } from '../i18n';
-import { getFeature, listContext } from '../taxonomy';
+import { listContext } from '../taxonomy';
 import { adminRoutes } from './admin';
 import {
   authRoutes,
@@ -25,11 +25,11 @@ import {
   type WebVars,
 } from './auth';
 import { decisionRoutes } from './decision-routes';
-import { FeaturePage } from './feature';
 import { formRoutes } from './form-routes';
 import { document, Layout, makeView, STATUSES } from './layout';
+import { overviewRoutes } from './overview';
 import { QueuePage } from './queue';
-import { field, form, id, pathId } from './request';
+import { field, form, id } from './request';
 import { SearchPage } from './search';
 
 const optionalId = id.optional().catch(undefined);
@@ -121,14 +121,7 @@ export function webRoutes(deps: Deps): Hono {
 
   web.route('/', formRoutes(deps));
   web.route('/', decisionRoutes(deps));
-
-  web.get('/f/:id', async (c) => {
-    const asked = pathId(c.req.param('id'));
-    const feature = await getFeature(db, asked);
-    if (feature.id !== asked) return c.redirect(`/f/${feature.id}`);
-    const entries = await featureTimeline(db, feature.id);
-    return c.html(document(<FeaturePage view={c.get('view')} {...{ feature, entries }} />));
-  });
+  web.route('/', overviewRoutes(deps));
 
   web.post('/lang', async (c) => {
     const form = await c.req.parseBody();

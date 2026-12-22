@@ -87,21 +87,28 @@ export function LanguageButton({ view }: { view: View }) {
   );
 }
 
+const NAV_ICONS = {
+  search: 'decisions',
+  features: 'feature',
+  queue: 'queue',
+  new: 'new',
+  admin: 'admin',
+} as const;
+
 type Signed = { view: View; person: Person };
 
 function NavItem(props: {
   view: View;
   href: string;
-  name: 'search' | 'queue' | 'new' | 'admin';
+  name: keyof typeof NAV_ICONS;
   active: boolean;
 }) {
   const { view, href, name, active } = props;
   const { t, waiting } = view;
-  const search = name === 'search';
   return (
     <a href={href} aria-current={active ? 'page' : undefined} class={`nav-${name}`}>
-      <Icon name={search ? 'decisions' : name} />
-      <span class="long">{t(search ? 'search.all' : `nav.${name}`)}</span>
+      <Icon name={NAV_ICONS[name]} />
+      <span class="long">{t(name === 'search' ? 'search.all' : `nav.${name}`)}</span>
       <span class="short">{t(`nav.short.${name}`)}</span>
       {name === 'queue' && waiting > 0 && <span class="count">{waiting}</span>}
     </a>
@@ -110,9 +117,11 @@ function NavItem(props: {
 
 const statusOf = ({ path, status }: View) => STATUSES.find((s) => path === '/' && s === status);
 
+const inFeatures = (path: string) => path.startsWith('/features') || path.startsWith('/f/');
+
 /** Where the page belongs, for the trail at the top. */
 function placeOf({ path, t }: View): {
-  icon: 'admin' | 'queue' | 'decisions';
+  icon: 'admin' | 'queue' | 'decisions' | 'feature';
   href: string;
   name: string;
 } {
@@ -120,6 +129,7 @@ function placeOf({ path, t }: View): {
     return { icon: 'admin', href: '/admin/people', name: t('nav.admin') };
   }
   if (path === '/queue') return { icon: 'queue', href: '/queue', name: t('nav.queue') };
+  if (inFeatures(path)) return { icon: 'feature', href: '/features', name: t('nav.features') };
   return { icon: 'decisions', href: '/', name: t('search.title') };
 }
 
@@ -153,7 +163,7 @@ function Account({ view, person }: Signed) {
 function Sidebar({ view, person }: Signed) {
   const { t, path } = view;
   const status = statusOf(view);
-  const browsing = path === '/' || path.startsWith('/d/') || path.startsWith('/f/');
+  const browsing = path === '/' || path.startsWith('/d/');
   return (
     <header class="sidebar">
       <Brand view={view} />
@@ -170,6 +180,7 @@ function Sidebar({ view, person }: Signed) {
       <nav aria-label={t('nav.main')}>
         <h2>{t('nav.workspace')}</h2>
         <NavItem view={view} href="/" name="search" active={browsing && !status} />
+        <NavItem view={view} href="/features" name="features" active={inFeatures(path)} />
         <NavItem view={view} href="/queue" name="queue" active={path === '/queue'} />
         <NavItem view={view} href="/new" name="new" active={path === '/new'} />
         {person.role === 'admin' && (

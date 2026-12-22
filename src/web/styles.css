@@ -264,15 +264,15 @@
     height: 0.9rem;
     stroke-width: 2.1;
   }
-  .status.in_force,
+  .status:is(.in_force, .recorded),
   .views .in_force .icon {
     color: var(--good);
   }
-  .status.awaiting,
+  .status:is(.awaiting, .incomplete),
   .views .awaiting .icon {
     color: var(--wait);
   }
-  .status.contested,
+  .status:is(.contested, .disputed),
   .views .contested .icon {
     color: var(--bad);
   }
@@ -653,6 +653,17 @@
   .timeline .meta a {
     position: relative;
     z-index: 1;
+  }
+  .area-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    margin: 2rem 0 0.6rem;
+  }
+  .area-heading h2 {
+    margin: 0;
   }
   .row {
     padding-block: 1rem;

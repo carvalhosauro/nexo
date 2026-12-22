@@ -4,7 +4,7 @@ import type { Db } from '../db/client';
 import { areas, decisions, features, revisions } from '../db/schema';
 import type { Status } from './types';
 
-type Health = 'disputed' | 'incomplete' | 'recorded' | 'empty';
+export type Health = 'disputed' | 'incomplete' | 'recorded' | 'empty';
 
 /** What a feature may lack, most serious first. */
 const GAPS = ['contested', 'conflict', 'waiting', 'no_rationale', 'open'] as const;
