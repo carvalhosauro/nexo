@@ -41,6 +41,7 @@ export function SearchPage(props: {
           <div class="search-line">
             <input
               type="search"
+              id="q"
               name="q"
               value={filters.q}
               placeholder={t('search.placeholder')}

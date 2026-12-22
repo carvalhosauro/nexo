@@ -507,5 +507,9 @@ export async function featureTimeline(db: Db, featureId: number): Promise<Timeli
     .sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number);
 }
 
+/** Reasons missing in decisions that are not already there to approve. */
+export const onlyRationale = (q: Queue) =>
+  q.rationale.filter((d) => !q.approve.some((a) => a.number === d.number));
+
 export const countQueue = (q: Queue) =>
-  q.approve.length + q.acknowledge.length + q.rationale.length + q.retire.length;
+  q.approve.length + q.acknowledge.length + onlyRationale(q).length + q.retire.length;

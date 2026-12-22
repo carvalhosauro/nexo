@@ -224,3 +224,11 @@ test('every error message has an English version', () => {
   expect(found.filter((m) => translateError('en', m) === m)).toEqual([]);
   expect(translateError('en', 'D-12 não existe')).toBe('D-12 does not exist');
 });
+
+test('styles and script have an address that changes with their content', async () => {
+  const page = await (await app.request(`${BASE}/login`)).text();
+  for (const name of ['styles.css', 'app.js']) {
+    const url = new RegExp(`"(/${name}\\?v=[a-z0-9]+)"`).exec(page)?.[1] ?? '';
+    expect((await app.request(BASE + url)).status).toBe(200);
+  }
+});

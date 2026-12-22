@@ -4,7 +4,7 @@ import type { Context } from '../taxonomy';
 import { Substance } from './decision';
 import { featureOptions, LinkRows, PeopleBoxes, Text } from './form';
 import type { View } from './layout';
-import { Select } from './parts';
+import { Pop, Select } from './parts';
 
 /** What this person can do here. The rules check again on every write. */
 export function abilities(d: DecisionView, person: Person, old: DecisionView | null) {
@@ -81,47 +81,67 @@ function Verdict(props: {
   );
 }
 
-export function Actions(props: {
+type Props = {
   view: View;
   d: DecisionView;
   old: DecisionView | null;
   can: Can;
   context: Context;
-}) {
-  const { view, d, old, can, context } = props;
+};
+
+/** The short answer this person owes. At phone width it stays at the bottom edge. */
+export function YourTurn({ view, d, can }: Props) {
   const { t } = view;
   const at = (path: string) => `/d/${d.number}/${path}`;
-  const revocation = d.requests.find((r) => r.kind === 'revoke');
   const { toAnswer } = can;
   return (
     <>
       {toAnswer && (
-        <section class="panel">
+        <section class="panel dock">
           <h2>{t(toAnswer.id === d.current.id ? 'action.yourTurn' : 'action.yourTurnWhy')}</h2>
-          <form method="post" action={at('approve')}>
-            <input type="hidden" name="revision" value={toAnswer.id} />
-            <button type="submit">{t('action.approve')}</button>
-          </form>
-          <details>
-            <summary>{t('action.contest')}</summary>
-            <form class="sheet" method="post" action={at('contest')}>
+          <div class="submit">
+            <form method="post" action={at('approve')}>
               <input type="hidden" name="revision" value={toAnswer.id} />
-              <Text
-                view={view}
-                name="reason"
-                label="action.contestReason"
-                value=""
-                required
-                long
-                max={2000}
-              />
-              <button type="submit" class="danger">
-                {t('action.contest')}
-              </button>
+              <button type="submit">{t('action.approve')}</button>
             </form>
-          </details>
+            <Pop view={view} id="contest" label={t('action.contest')}>
+              <form class="sheet" method="post" action={at('contest')}>
+                <input type="hidden" name="revision" value={toAnswer.id} />
+                <Text
+                  view={view}
+                  name="reason"
+                  label="action.contestReason"
+                  value=""
+                  required
+                  long
+                  max={2000}
+                />
+                <button type="submit" class="danger">
+                  {t('action.contest')}
+                </button>
+              </form>
+            </Pop>
+          </div>
         </section>
       )}
+      {can.acknowledge && (
+        <form class="panel dock" method="post" action={at('ack')}>
+          <input type="hidden" name="revision" value={d.current.id} />
+          <p>{t('action.ackHint')}</p>
+          <button type="submit">{t('action.ack')}</button>
+        </form>
+      )}
+    </>
+  );
+}
+
+/** What this person has to read, compare or write. */
+export function YourWork({ view, d, old, can }: Props) {
+  const { t } = view;
+  const at = (path: string) => `/d/${d.number}/${path}`;
+  const revocation = d.requests.find((r) => r.kind === 'revoke');
+  return (
+    <>
       {can.release && d.replaces && old && (
         <section class="panel">
           <h2>{t('action.releaseTitle', { n: old.number })}</h2>
@@ -160,13 +180,6 @@ export function Actions(props: {
           />
         </section>
       )}
-      {can.acknowledge && (
-        <form class="panel" method="post" action={at('ack')}>
-          <input type="hidden" name="revision" value={d.current.id} />
-          <p>{t('action.ackHint')}</p>
-          <button type="submit">{t('action.ack')}</button>
-        </form>
-      )}
       {can.rationale && (
         <form class="panel sheet" method="post" action={at('rationale')} data-guard>
           <input type="hidden" name="base" value={d.current.id} />
@@ -182,116 +195,114 @@ export function Actions(props: {
           <button type="submit">{t('action.saveRationale')}</button>
         </form>
       )}
-      <div class="tools">
-        {can.edit && (
-          <a class="button second" href={at('edit')}>
-            {t('action.edit')}
-          </a>
-        )}
-        {can.replace && (
-          <a class="button second" href={at('supersede')}>
-            {t('action.replace')}
-          </a>
-        )}
-        {can.replace && !revocation && (
-          <details>
-            <summary>{t('action.revoke')}</summary>
-            <form class="sheet" method="post" action={at('revoke')}>
-              <Text
-                view={view}
-                name="reason"
-                label="action.revokeReason"
-                hint="action.revokeHint"
-                value=""
-                required
-                long
-                max={2000}
-              />
-              <button type="submit" class="danger">
-                {t('action.askRevoke')}
-              </button>
-            </form>
-          </details>
-        )}
-        {can.approvers && (
-          <details>
-            <summary>{t('action.approvers')}</summary>
-            <form class="sheet" method="post" action={at('approvers')}>
-              <PeopleBoxes
-                view={view}
-                name="approver"
-                label="form.approvers"
-                people={context.people}
-                chosen={d.approvers.map((a) => String(a.person.id))}
-              />
-              <button type="submit">{t('form.save')}</button>
-            </form>
-          </details>
-        )}
-        {can.organize && (
-          <details>
-            <summary>{t('action.organize')}</summary>
-            <form class="sheet" method="post" action={at('metadata')}>
-              <Select
-                name="feature"
-                label={t('form.feature')}
-                value={d.feature.id}
-                options={featureOptions(context)}
-              />
-              <Text
-                view={view}
-                name="squad"
-                label="decision.squad"
-                value={d.squad ?? ''}
-                max={100}
-              />
-              <PeopleBoxes
-                view={view}
-                name="participant"
-                label="form.participants"
-                people={context.people}
-                chosen={d.participants.map((p) => String(p.person.id))}
-              />
-              <LinkRows view={view} links={d.links} />
-              <button type="submit">{t('form.save')}</button>
-            </form>
-          </details>
-        )}
-        {can.organize && (
-          <details>
-            <summary>{t('action.link')}</summary>
-            <form class="sheet" method="post" action={at('links')}>
-              <div class="repeat">
-                <Select
-                  name="kind"
-                  label={t('form.kind')}
-                  options={(['depends_on', 'conflicts_with'] as const).map((k) => ({
-                    value: k,
-                    label: t(`decision.${k}.out`),
-                  }))}
-                />
-                <label class="field grow">
-                  <span>{t('action.linkNumber')}</span>
-                  <input name="to" placeholder="D-12" required />
-                </label>
-              </div>
-              <button type="submit">{t('action.link')}</button>
-            </form>
-            {d.related
-              .filter((x) => x.direction === 'out' || x.kind === 'conflicts_with')
-              .map((x) => (
-                <form method="post" action={at('links')}>
-                  <input type="hidden" name="remove" value="1" />
-                  <input type="hidden" name="kind" value={x.kind} />
-                  <input type="hidden" name="to" value={x.number} />
-                  <button type="submit" class="plain">
-                    {t('action.unlink', { n: x.number })}
-                  </button>
-                </form>
-              ))}
-          </details>
-        )}
-      </div>
     </>
+  );
+}
+
+export function Tools({ view, d, can, context }: Props) {
+  const { t } = view;
+  const at = (path: string) => `/d/${d.number}/${path}`;
+  const revocation = d.requests.find((r) => r.kind === 'revoke');
+  return (
+    <div class="tools">
+      {can.edit && (
+        <a class="button second" href={at('edit')}>
+          {t('action.edit')}
+        </a>
+      )}
+      {can.replace && (
+        <a class="button second" href={at('supersede')}>
+          {t('action.replace')}
+        </a>
+      )}
+      {can.approvers && (
+        <Pop view={view} id="approvers" label={t('action.approvers')}>
+          <form class="sheet" method="post" action={at('approvers')}>
+            <PeopleBoxes
+              view={view}
+              name="approver"
+              label="form.approvers"
+              people={context.people}
+              chosen={d.approvers.map((a) => String(a.person.id))}
+            />
+            <button type="submit">{t('form.save')}</button>
+          </form>
+        </Pop>
+      )}
+      {can.organize && (
+        <Pop view={view} id="organize" label={t('action.organize')}>
+          <form class="sheet" method="post" action={at('metadata')}>
+            <Select
+              name="feature"
+              label={t('form.feature')}
+              value={d.feature.id}
+              options={featureOptions(context)}
+            />
+            <Text view={view} name="squad" label="decision.squad" value={d.squad ?? ''} max={100} />
+            <PeopleBoxes
+              view={view}
+              name="participant"
+              label="form.participants"
+              people={context.people}
+              chosen={d.participants.map((p) => String(p.person.id))}
+            />
+            <LinkRows view={view} links={d.links} />
+            <button type="submit">{t('form.save')}</button>
+          </form>
+        </Pop>
+      )}
+      {can.organize && (
+        <Pop view={view} id="link" label={t('action.link')}>
+          <form class="sheet" method="post" action={at('links')}>
+            <div class="repeat">
+              <Select
+                name="kind"
+                label={t('form.kind')}
+                options={(['depends_on', 'conflicts_with'] as const).map((k) => ({
+                  value: k,
+                  label: t(`decision.${k}.out`),
+                }))}
+              />
+              <label class="field grow">
+                <span>{t('action.linkNumber')}</span>
+                <input name="to" placeholder="D-12" required />
+              </label>
+            </div>
+            <button type="submit">{t('action.link')}</button>
+          </form>
+          {d.related
+            .filter((x) => x.direction === 'out' || x.kind === 'conflicts_with')
+            .map((x) => (
+              <form method="post" action={at('links')}>
+                <input type="hidden" name="remove" value="1" />
+                <input type="hidden" name="kind" value={x.kind} />
+                <input type="hidden" name="to" value={x.number} />
+                <button type="submit" class="plain">
+                  {t('action.unlink', { n: x.number })}
+                </button>
+              </form>
+            ))}
+        </Pop>
+      )}
+      {can.replace && !revocation && (
+        <Pop view={view} id="revoke" label={t('action.revoke')} danger>
+          <form class="sheet" method="post" action={at('revoke')}>
+            <Text
+              view={view}
+              name="reason"
+              label="action.revokeReason"
+              hint="action.revokeHint"
+              value=""
+              required
+              long
+              max={2000}
+            />
+            <button type="submit" class="danger">
+              {t('action.askRevoke')}
+            </button>
+          </form>
+        </Pop>
+      )}
+    </div>
   );
 }

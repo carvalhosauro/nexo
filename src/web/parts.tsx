@@ -102,9 +102,37 @@ export function Select({
   );
 }
 
+/** What the last action did. It leaves on its own. */
 export const Flash = ({ view }: { view: View }) =>
   view.done && (
-    <p class="notice done" role="status">
+    <p class="toast" role="status">
       {view.t(view.done)}
     </p>
   );
+
+/** A button and the small dialog it opens over the page: a bottom sheet at phone width. */
+export function Pop(props: {
+  view: View;
+  id: string;
+  label: string;
+  danger?: boolean;
+  children?: unknown;
+}) {
+  const { view, id, label, danger, children } = props;
+  return (
+    <>
+      <button type="button" class={danger ? 'danger' : 'second'} popovertarget={id}>
+        {label}
+      </button>
+      <div popover="auto" id={id} class="pop" role="dialog" aria-label={label}>
+        <div class="pop-head">
+          <h2>{label}</h2>
+          <button type="button" class="plain" popovertarget={id} popovertargetaction="hide">
+            {view.t('form.close')}
+          </button>
+        </div>
+        {children}
+      </div>
+    </>
+  );
+}

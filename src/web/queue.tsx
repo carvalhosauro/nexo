@@ -1,4 +1,4 @@
-import type { DecisionSummary, Queue } from '../decisions/read';
+import { type DecisionSummary, onlyRationale, type Queue } from '../decisions/read';
 import type { Key } from '../i18n';
 import { Layout, type View } from './layout';
 import { DecisionCard, Flash } from './parts';
@@ -17,6 +17,9 @@ export function QueuePage({ view, queue }: { view: View; queue: Queue }) {
       </section>
     );
   const plain = (list: DecisionSummary[]) => list.map((d) => ({ d }));
+  const approve = queue.approve.map((d) =>
+    queue.rationale.some((r) => r.number === d.number) ? { d, note: t('queue.rationale') } : { d },
+  );
   const release = queue.retire.map((r) =>
     r.successor
       ? {
@@ -29,9 +32,9 @@ export function QueuePage({ view, queue }: { view: View; queue: Queue }) {
     <Layout view={view} title={t('nav.queue')}>
       <h1>{t('nav.queue')}</h1>
       <Flash view={view} />
-      {section('queue.approve', plain(queue.approve))}
+      {section('queue.approve', approve)}
       {section('queue.release', release)}
-      {section('queue.rationale', plain(queue.rationale))}
+      {section('queue.rationale', plain(onlyRationale(queue)))}
       {section('queue.acknowledge', plain(queue.acknowledge))}
       {view.waiting === 0 && (
         <section class="empty">

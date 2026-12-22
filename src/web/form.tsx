@@ -282,6 +282,10 @@ export function DecisionForm(props: {
   } = props;
   const { t } = view;
   const any = t('form.none');
+  const lists = [v.options, v.premises, v.sources, v.links];
+  const extra = v.squad !== '' || lists.some((list) => list.length > 0);
+  /** Typed text that came back without being saved. */
+  const unsaved = Boolean(error || similar || similarFeatures);
   return (
     <Layout view={view} title={t(title)}>
       <h1>{t(title)}</h1>
@@ -320,7 +324,13 @@ export function DecisionForm(props: {
           <Substance view={view} d={beside.d} r={beside.d.current} />
         </section>
       )}
-      <form class="sheet" method="post" action={action} data-guard>
+      <form
+        class="sheet"
+        method="post"
+        action={action}
+        data-guard
+        data-unsaved={unsaved || undefined}
+      >
         {v.base && <input type="hidden" name="base" value={v.base} />}
         {similar && <input type="hidden" name="checked" value="1" />}
         <Select
@@ -373,73 +383,21 @@ export function DecisionForm(props: {
           long
         />
         <Text view={view} name="before" label="form.before" value={v.before} long />
-        <Rows
+        <PeopleBoxes
           view={view}
-          label="form.options"
-          items={v.options}
-          blank={{ text: '', reason: '', state: v.base && !v.choice ? 'open' : 'discarded' }}
-          row={(o) => (
-            <>
-              <label class="field grow">
-                <span>{t('form.option')}</span>
-                <input name="option_text" value={o.text} maxlength={2000} />
-              </label>
-              <label class="field grow">
-                <span>{t('form.optionReason')}</span>
-                <input name="option_reason" value={o.reason} maxlength={2000} />
-              </label>
-              <Select
-                name="option_state"
-                label={t('search.status')}
-                value={o.state}
-                options={[
-                  { value: 'discarded', label: t('decision.discarded') },
-                  { value: 'open', label: t('decision.considered') },
-                ]}
-              />
-            </>
-          )}
+          name="approver"
+          label="form.approvers"
+          hint="form.approversHint"
+          people={context.people}
+          chosen={v.approvers}
         />
-        <Rows
+        <PeopleBoxes
           view={view}
-          label="form.premises"
-          items={v.premises}
-          blank=""
-          row={(p) => (
-            <label class="field grow">
-              <span>{t('decision.premises')}</span>
-              <input name="premise" value={p} maxlength={1000} />
-            </label>
-          )}
-        />
-        <Rows
-          view={view}
-          label="form.sources"
-          items={v.sources}
-          blank={{ kind: 'meeting', url: '', excerpt: '' }}
-          row={(s) => (
-            <>
-              <Select
-                name="source_kind"
-                label={t('form.kind')}
-                value={s.kind}
-                options={(['meeting', 'chat', 'doc', 'card', 'other'] as const).map((k) => ({
-                  value: k,
-                  label: t(`source.${k}`),
-                }))}
-              />
-              <label class="field grow">
-                <span>{t('form.url')}</span>
-                <input type="url" name="source_url" value={s.url} maxlength={2000} />
-              </label>
-              <label class="field whole">
-                <span>{t('form.excerpt')}</span>
-                <textarea name="source_excerpt" rows={2} maxlength={2000}>
-                  {s.excerpt}
-                </textarea>
-              </label>
-            </>
-          )}
+          name="participant"
+          label="form.participants"
+          hint="form.participantsHint"
+          people={context.people}
+          chosen={v.participants}
         />
         <fieldset>
           <legend>{t('decision.decidedBy')}</legend>
@@ -465,28 +423,102 @@ export function DecisionForm(props: {
             </label>
           </div>
         </fieldset>
-        <PeopleBoxes
-          view={view}
-          name="approver"
-          label="form.approvers"
-          hint="form.approversHint"
-          people={context.people}
-          chosen={v.approvers}
-        />
-        <PeopleBoxes
-          view={view}
-          name="participant"
-          label="form.participants"
-          hint="form.participantsHint"
-          people={context.people}
-          chosen={v.participants}
-        />
-        <Text view={view} name="squad" label="decision.squad" value={v.squad} max={100} />
-        <LinkRows view={view} links={v.links} />
+        <details class="more" open={extra}>
+          <summary>
+            {t('form.more')} <small>{t('form.moreHint')}</small>
+          </summary>
+          <div class="sheet">
+            <Rows
+              view={view}
+              label="form.options"
+              items={v.options}
+              blank={{ text: '', reason: '', state: v.base && !v.choice ? 'open' : 'discarded' }}
+              row={(o) => (
+                <>
+                  <label class="field grow">
+                    <span>{t('form.option')}</span>
+                    <input name="option_text" value={o.text} maxlength={2000} />
+                  </label>
+                  <label class="field grow">
+                    <span>{t('form.optionReason')}</span>
+                    <input name="option_reason" value={o.reason} maxlength={2000} />
+                  </label>
+                  <Select
+                    name="option_state"
+                    label={t('search.status')}
+                    value={o.state}
+                    options={[
+                      { value: 'discarded', label: t('decision.discarded') },
+                      { value: 'open', label: t('decision.considered') },
+                    ]}
+                  />
+                </>
+              )}
+            />
+            <Rows
+              view={view}
+              label="form.premises"
+              items={v.premises}
+              blank=""
+              row={(p) => (
+                <label class="field grow">
+                  <span>{t('decision.premises')}</span>
+                  <input name="premise" value={p} maxlength={1000} />
+                </label>
+              )}
+            />
+            <Rows
+              view={view}
+              label="form.sources"
+              items={v.sources}
+              blank={{ kind: 'meeting', url: '', excerpt: '' }}
+              row={(s) => (
+                <>
+                  <Select
+                    name="source_kind"
+                    label={t('form.kind')}
+                    value={s.kind}
+                    options={(['meeting', 'chat', 'doc', 'card', 'other'] as const).map((k) => ({
+                      value: k,
+                      label: t(`source.${k}`),
+                    }))}
+                  />
+                  <label class="field grow">
+                    <span>{t('form.url')}</span>
+                    <input type="url" name="source_url" value={s.url} maxlength={2000} />
+                  </label>
+                  <label class="field whole">
+                    <span>{t('form.excerpt')}</span>
+                    <textarea name="source_excerpt" rows={2} maxlength={2000}>
+                      {s.excerpt}
+                    </textarea>
+                  </label>
+                </>
+              )}
+            />
+            <Text view={view} name="squad" label="decision.squad" value={v.squad} max={100} />
+            <LinkRows view={view} links={v.links} />
+          </div>
+        </details>
         <div class="submit">
           <button type="submit">{t(similar ? 'form.saveAnyway' : 'form.save')}</button>
         </div>
       </form>
+      <dialog id="leave" class="pop" aria-labelledby="leave-title">
+        <h2 id="leave-title">{t('leave.title')}</h2>
+        <p>{t('leave.hint')}</p>
+        <div class="submit">
+          <button type="button" data-leave="save">
+            {t('leave.save')}
+          </button>
+          <button type="button" class="second" data-leave="stay">
+            {t('leave.stay')}
+          </button>
+          <button type="button" class="danger" data-leave="go">
+            {t('leave.go')}
+          </button>
+        </div>
+      </dialog>
     </Layout>
   );
 }

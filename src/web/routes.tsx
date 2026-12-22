@@ -33,7 +33,7 @@ import {
 import { type Deps, STATUS } from '../http/app';
 import { type Key, translateError } from '../i18n';
 import { createFeature, type FeatureRef, getFeature, listContext } from '../taxonomy';
-import { Actions, abilities } from './actions';
+import { abilities, Tools, YourTurn, YourWork } from './actions';
 import { adminRoutes, RedactForm } from './admin';
 import { authRoutes, localPath, requireSession, SESSION, type WebVars } from './auth';
 import { DecisionPage, HistoryPage } from './decision';
@@ -152,11 +152,17 @@ export function webRoutes(deps: Deps): Hono {
     const view = c.get('view');
     const can = abilities(d, c.get('person'), old);
     const message = error && translateError(view.lang, error.message);
+    const props = { view, d, old, can, context };
     return c.html(
       document(
-        <DecisionPage view={view} d={d} {...(message ? { error: message } : {})}>
-          <Actions view={view} {...{ d, old, can, context }} />
-        </DecisionPage>,
+        <DecisionPage
+          view={view}
+          d={d}
+          {...(message ? { error: message } : {})}
+          turn={<YourTurn {...props} />}
+          work={<YourWork {...props} />}
+          tools={<Tools {...props} />}
+        />,
       ),
       error ? STATUS[error.code] : 200,
     );

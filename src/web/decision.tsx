@@ -229,7 +229,16 @@ function Heading({ view, d }: Props) {
   );
 }
 
-export function DecisionPage({ view, d, error, children }: Props & Children & { error?: string }) {
+type Slots = { turn: unknown; work: unknown; tools: unknown };
+
+export function DecisionPage({
+  view,
+  d,
+  error,
+  turn,
+  work,
+  tools,
+}: Props & Slots & { error?: string }) {
   const { t } = view;
   return (
     <Layout view={view} title={`D-${d.number} ${d.current.title}`}>
@@ -242,18 +251,28 @@ export function DecisionPage({ view, d, error, children }: Props & Children & { 
           </p>
         )}
         <Notices view={view} d={d} />
-        <Substance view={view} d={d} r={d.current} />
-        {d.proposed?.rationale && (
-          <section class="suggested">
-            <h2>{t('decision.whySuggested')}</h2>
-            <Prose>{d.proposed.rationale}</Prose>
-            <p class="soft">{t('decision.suggestedBy', { name: d.proposed.author.name })}</p>
-          </section>
-        )}
-        <People view={view} d={d} />
-        {children}
+        <div class="columns">
+          <div class="content">
+            <Substance view={view} d={d} r={d.current} />
+            {d.proposed?.rationale && (
+              <section class="suggested">
+                <h2>{t('decision.whySuggested')}</h2>
+                <Prose>{d.proposed.rationale}</Prose>
+                <p class="soft">{t('decision.suggestedBy', { name: d.proposed.author.name })}</p>
+              </section>
+            )}
+            {work}
+          </div>
+          <div class="side">
+            {turn}
+            <People view={view} d={d} />
+          </div>
+        </div>
+        {tools}
         <p>
-          <a href={`/d/${d.number}/history`}>{t('decision.history')}</a>
+          <a class="alone" href={`/d/${d.number}/history`}>
+            {t('decision.history')}
+          </a>
         </p>
       </article>
     </Layout>
@@ -267,7 +286,9 @@ export function HistoryPage({ view, d, tools }: Props & { tools?: (r: RevisionVi
       <article class="decision">
         <Heading view={view} d={d} />
         <p>
-          <a href={`/d/${d.number}`}>{t('history.back')}</a>
+          <a class="alone" href={`/d/${d.number}`}>
+            {t('history.back')}
+          </a>
         </p>
         <Flash view={view} />
         {d.history.map((r) => (

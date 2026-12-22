@@ -125,7 +125,7 @@ test('a mistake in the form keeps what was typed', async () => {
   const html = await res.text();
   expect(html).toContain('Meu título');
   expect(html).toContain('Texto longo que não quero perder');
-  expect(html).toContain('Campo inválido');
+  expect(html).toContain('Confira este campo');
 });
 
 test('a new feature can be created on the way, after checking similar names', async () => {
@@ -299,6 +299,29 @@ test('the queue lists what each person owes, and says when it is empty', async (
   for (const part of ['Para aprovar', 'Para saber', 'Sem porquê', 'Substituta']) {
     expect(seen).toContain(part);
   }
+});
+
+test('a decision that needs two things from one person is one line in the queue', async () => {
+  const dora = await makePerson(db, { name: 'Dora' });
+  const web = await webClient(app, db, dora.id);
+  const f = await makeFeature(db);
+  const over = { featureId: f.id, title: 'Duas pendências', rationale: null };
+  const d = await createDecision(db, actorOf(ana), draft({ ...over, approverIds: [dora.id] }));
+  const page = await (await web.get('/queue')).text();
+  expect(page.split(`href="/d/${d.number}"`).length - 1).toBe(1);
+  expect(page).toContain('Falta o porquê');
+  expect(page).toContain('<span class="count">1</span>');
+});
+
+test('optional context is folded away in a new decision and open when it has content', async () => {
+  const fold = /<details class="more"( open="")?>/;
+  expect(fold.exec(await (await asAna.get('/new')).text())?.[1]).toBeUndefined();
+  const d = await createDecision(
+    db,
+    actorOf(ana),
+    draft({ featureId: (await makeFeature(db)).id, approverIds: [ana.id], premises: ['Uma'] }),
+  );
+  expect(fold.exec(await (await asAna.get(`/d/${d.number}/edit`)).text())?.[1]).toBe(' open=""');
 });
 
 test('a missing rationale is answered on the page and approved apart', async () => {
