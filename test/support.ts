@@ -10,7 +10,11 @@ let counter = 0;
 
 async function serverUrl(): Promise<string> {
   if (process.env.TEST_DATABASE_URL) return process.env.TEST_DATABASE_URL;
-  container ??= new PostgreSqlContainer('pgvector/pgvector:pg17').start();
+  // One process runs every file and each keeps its connections, so the default of 100 is too few.
+  // The data is thrown away: no need to wait for the disk.
+  container ??= new PostgreSqlContainer('pgvector/pgvector:pg17')
+    .withCommand(['postgres', '-c', 'max_connections=500', '-c', 'fsync=off'])
+    .start();
   return (await container).getConnectionUri();
 }
 
@@ -29,7 +33,7 @@ export async function emptyDb(): Promise<string> {
 
 /** A migrated database of its own for one test file. */
 export async function testDb(): Promise<Db> {
-  // Not closed: afterAll inside beforeAll would fire too early, and the process ends with the file.
+  // Not closed: afterAll inside beforeAll would fire too early, and they end with the process.
   const { db } = connect(await emptyDb());
   await migrate(db);
   return db;
