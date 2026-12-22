@@ -1,0 +1,8 @@
+pre-commit:
+  commands:
+    check-fast:
+      run: make check-fast
+commit-msg:
+  commands:
+    conventional:
+      run: make commit-msg MSG={1}

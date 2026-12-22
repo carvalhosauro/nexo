@@ -1,0 +1,22 @@
+{
+  "categories": { "correctness": "off" },
+  "plugins": ["import"],
+  "rules": {
+    "import/no-cycle": "error",
+    "eslint/complexity": ["error", 10],
+    "eslint/max-depth": ["error", 4],
+    "eslint/max-params": ["error", 5],
+    "eslint/max-lines": ["error", 400],
+    "eslint/max-lines-per-function": ["error", 60]
+  },
+  "overrides": [
+    {
+      "files": ["src/web/**", "src/http/api.ts", "src/chat/routes.ts", "src/cli/mcp*.ts"],
+      "rules": { "eslint/max-lines-per-function": ["error", 250] }
+    },
+    {
+      "files": ["test/**"],
+      "rules": { "eslint/max-lines-per-function": ["error", 100] }
+    }
+  ]
+}
