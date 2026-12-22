@@ -26,7 +26,13 @@ const cookie = (env: Env, maxAge: number) =>
   }) as const;
 
 /** Only paths of this site, so a link cannot send people elsewhere after sign-in. */
-const localPath = (to: string | undefined) => (to && /^\/(?![/\\])[^\\]*$/.test(to) ? to : '/');
+export function localPath(to: string | undefined): string {
+  // Read the way a browser would: it drops tabs and turns backslashes around.
+  const here = 'http://here.invalid';
+  const url = URL.parse(to ?? '/', here);
+  const inside = url?.origin === here && !url.pathname.startsWith('//');
+  return inside ? url.pathname + url.search : '/';
+}
 
 export const requireSession =
   ({ db, env }: Deps): MiddlewareHandler<WebVars> =>

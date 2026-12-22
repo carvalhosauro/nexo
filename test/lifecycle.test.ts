@@ -220,7 +220,12 @@ test('inactive people cannot be named approvers', async () => {
 test('redaction hides the field everywhere and never logs the text', async () => {
   const d = await create({ rationale: 'segredo zebra', approverIds: [ana.id] });
   const run = (who: typeof ana, reason: string) =>
-    redactRevision(db, actorOf(who), d.revisionId, ['rationale', 'sources'], reason);
+    redactRevision(
+      db,
+      actorOf(who),
+      { revisionId: d.revisionId, fields: ['rationale', 'sources'] },
+      reason,
+    );
   expect(await errorCode(run(ana, 'dado pessoal'))).toBe('forbidden');
   expect(await errorCode(run(admin, ' '))).toBe('invalid');
   await run(admin, 'dado pessoal');

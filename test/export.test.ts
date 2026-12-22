@@ -27,7 +27,12 @@ beforeAll(async () => {
   const d = await createDecision(db, actorOf(ana), secret);
   number = d.number;
   await contest(db, actorOf(ana), number, d.revisionId, 'Falta o jurídico');
-  await redactRevision(db, actorOf(chefe), d.revisionId, ['rationale'], 'Dado pessoal');
+  await redactRevision(
+    db,
+    actorOf(chefe),
+    { revisionId: d.revisionId, fields: ['rationale'] },
+    'Dado pessoal',
+  );
   const r = await reviseDecision(db, actorOf(ana), number, base, d.revisionId);
   await approve(db, actorOf(ana), number, r.revisionId);
   next = (await supersede(db, actorOf(ana), number, { ...base, title: 'Regra / nova: "já"' }))

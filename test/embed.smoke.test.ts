@@ -6,6 +6,7 @@ test.skipIf(!process.env.EMBED_SMOKE)(
   'the real model matches a question to a decision with other words',
   async () => {
     const embedder = localEmbedder(process.env.MODEL_CACHE_DIR ?? '.models');
+    await embedder.load();
     const [q] = await embedder.embed(['por que desconto não soma com dinheiro de volta'], 'query');
     const [coupon, delivery] = await embedder.embed(
       ['Cupom não acumula com cashback', 'Prazo de entrega padrão'],

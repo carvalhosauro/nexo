@@ -81,7 +81,7 @@ refuses it.
 ## Good to know
 
 - Every member reads every decision. Do not record personal data or secrets. An administrator can hide
-  text that should not be there.
+  text that should not be there, in every version, but not in messages already sent to Chat or in backups.
 - Keep the quote that supports a decision and a link to the source, not the whole document.
 - **Administração → Exportar tudo** downloads every decision as Markdown and JSON.
 - `GET /healthz` answers 200 when the server and its database are up.

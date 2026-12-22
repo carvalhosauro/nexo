@@ -35,7 +35,7 @@ import { type Key, translateError } from '../i18n';
 import { createFeature, type FeatureRef, getFeature, listContext } from '../taxonomy';
 import { Actions, abilities } from './actions';
 import { adminRoutes, RedactForm } from './admin';
-import { authRoutes, requireSession, SESSION, type WebVars } from './auth';
+import { authRoutes, localPath, requireSession, SESSION, type WebVars } from './auth';
 import { DecisionPage, HistoryPage } from './decision';
 import { FeaturePage } from './feature';
 import {
@@ -399,7 +399,7 @@ export function webRoutes(deps: Deps): Hono {
       .set({ lang: lang === 'en' ? 'en' : 'pt-BR' })
       .where(eq(people.id, c.get('person').id));
     const back = URL.parse(c.req.header('referer') ?? '');
-    return c.redirect(back?.origin === origin ? back.pathname + back.search : '/');
+    return c.redirect(back?.origin === origin ? localPath(back.pathname + back.search) : '/');
   });
 
   web.get('/chat/link', async (c) => {

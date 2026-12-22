@@ -20,4 +20,13 @@ CREATE TRIGGER revisions_no_delete BEFORE DELETE ON revisions FOR EACH ROW EXECU
 --> statement-breakpoint
 CREATE TRIGGER audit_append_only BEFORE UPDATE OR DELETE ON audit_log FOR EACH STATEMENT EXECUTE FUNCTION dt_append_only();
 --> statement-breakpoint
-CREATE TRIGGER responses_append_only BEFORE UPDATE OR DELETE ON responses FOR EACH STATEMENT EXECUTE FUNCTION dt_append_only();
+CREATE FUNCTION dt_guard_response() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_setting('app.redacting', true) = 'on'
+    AND (to_jsonb(NEW) - 'reason') = (to_jsonb(OLD) - 'reason') THEN RETURN NEW; END IF;
+  RAISE EXCEPTION 'responses is append-only';
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER responses_guard BEFORE UPDATE ON responses FOR EACH ROW EXECUTE FUNCTION dt_guard_response();
+--> statement-breakpoint
+CREATE TRIGGER responses_no_delete BEFORE DELETE ON responses FOR EACH ROW EXECUTE FUNCTION dt_append_only();

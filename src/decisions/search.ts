@@ -56,6 +56,9 @@ async function byText(db: Db, q: string, where: SQL, limit: number): Promise<num
   );
 }
 
+/** Words answer alone when the model is slower than this. */
+const MEANING_MS = 1500;
+
 async function byMeaning(
   db: Db,
   embedder: Embedder | null,
@@ -65,7 +68,10 @@ async function byMeaning(
 ): Promise<number[]> {
   if (!embedder) return [];
   try {
-    const [vector] = await embedder.embed([q], 'query');
+    const late = Bun.sleep(MEANING_MS).then((): number[][] => {
+      throw new Error('the model took too long');
+    });
+    const [vector] = await Promise.race([embedder.embed([q], 'query'), late]);
     if (!vector) return [];
     return await ids(
       db,

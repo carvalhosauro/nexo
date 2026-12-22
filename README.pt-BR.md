@@ -82,7 +82,8 @@ o servidor recusa.
 ## Bom saber
 
 - Todos os membros leem todas as decisões. Não registre dados pessoais nem segredos. Um administrador
-  pode ocultar o texto que não deveria estar ali.
+  pode ocultar o texto que não deveria estar ali, em todas as versões, mas não em mensagens já enviadas no
+  Chat nem em backups.
 - Guarde o trecho que sustenta a decisão e o link da fonte, não o documento inteiro.
 - **Administração → Exportar tudo** baixa todas as decisões em Markdown e JSON.
 - `GET /healthz` responde 200 quando o servidor e o banco estão no ar.

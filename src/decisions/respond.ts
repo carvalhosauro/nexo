@@ -18,8 +18,10 @@ export function assertHuman(actor: Actor): void {
 }
 
 /** The revision people are being asked about right now. */
-const waitingRevision = (row: DecisionRow): number | null =>
-  row.proposedRevisionId ?? (row.status === 'awaiting' ? row.currentRevisionId : null);
+function waitingRevision(row: DecisionRow): number | null {
+  if (row.status === 'in_force') return row.proposedRevisionId;
+  return row.status === 'awaiting' ? row.currentRevisionId : null;
+}
 
 /** Puts a revision in force once every listed approver has approved it. */
 export async function settle(tx: Db, actor: Actor, number: number): Promise<Status> {

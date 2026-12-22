@@ -223,7 +223,7 @@ const pt = {
   'admin.aliases': 'também achada por: {names}',
   'admin.redact': 'Ocultar texto',
   'admin.redactHint':
-    'Apaga o texto desta versão para sempre. Fica registrado quem ocultou e por quê.',
+    'Apaga o texto para sempre. Fica registrado quem ocultou e por quê. Mensagens já enviadas no Chat e backups não mudam. Se outra decisão copiou o texto, oculte lá também.',
 
   'done.saved': 'Salvo.',
   'done.recorded': 'Decisão registrada.',
@@ -269,6 +269,12 @@ const pt = {
   'export.pending': 'aguardando',
   'export.approved': 'aceito',
   'export.rejected': 'recusado',
+  'form.reasons': 'Motivos de contestação, recusa e revogação',
+  'form.decidedByName': 'Nome de quem decidiu, se foi digitado',
+  'admin.everywhere': 'Em todas as versões desta decisão',
+  'chat.replaces': 'Esta decisão substitui a D-{n}.',
+  'chat.compare':
+    'Esta decisão substitui outra. Abra o site para comparar as duas antes de aprovar.',
   'error.404': 'Página não encontrada',
   'error.403': 'Acesso negado',
   'error.other': 'Não deu certo',
@@ -504,7 +510,7 @@ const en: Record<Key, string> = {
   'admin.aliases': 'also found by: {names}',
   'admin.redact': 'Hide text',
   'admin.redactHint':
-    'Erases the text of this version for good. Who hid it and why is kept on record.',
+    'Erases the text for good. Who hid it and why is kept on record. Messages already sent in Chat and backups do not change. If another decision copied the text, hide it there too.',
 
   'done.saved': 'Saved.',
   'done.recorded': 'Decision recorded.',
@@ -550,6 +556,12 @@ const en: Record<Key, string> = {
   'export.pending': 'waiting',
   'export.approved': 'accepted',
   'export.rejected': 'refused',
+  'form.reasons': 'Reasons for contesting, refusing and revoking',
+  'form.decidedByName': 'Name of who decided, when it was typed',
+  'admin.everywhere': 'In every version of this decision',
+  'chat.replaces': 'This decision replaces D-{n}.',
+  'chat.compare':
+    'This decision replaces another one. Open the site to compare both before approving.',
   'error.404': 'Page not found',
   'error.403': 'Access denied',
   'error.other': 'That did not work',

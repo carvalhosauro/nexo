@@ -73,7 +73,7 @@ export async function proposeRevocation(
       .returning();
     if (!created) throw new Error('retirement not inserted');
     await askToRevoke(tx, number, row.currentRevisionId ?? 0, created.id);
-    await audit(tx, actor, 'propose_revoke', 'decision', number, { reason });
+    await audit(tx, actor, 'propose_revoke', 'decision', number, { id: created.id });
     return { retirementId: created.id };
   });
 }
@@ -122,7 +122,9 @@ export async function resolveRetirement(
       })
       .where(eq(retirements.id, retirementId));
     const action = isApprover ? 'release' : 'release_override';
-    await audit(tx, actor, action, 'decision', request.decisionId, { verdict, reason });
+    // The reason lives in the request, where an administrator can hide it. An override keeps a copy.
+    const data = isApprover ? { verdict } : { verdict, reason };
+    await audit(tx, actor, action, 'decision', request.decisionId, data);
 
     if (request.kind === 'revoke') {
       if (verdict === 'approve') await retire(tx, request.decisionId, 'revoked', null);
@@ -150,7 +152,11 @@ export async function retire(
   status: 'superseded' | 'revoked',
   successorId: number | null,
 ): Promise<void> {
-  await tx.update(decisions).set({ status, endedAt: new Date() }).where(eq(decisions.id, number));
+  // A reason still under suggestion ends with it.
+  await tx
+    .update(decisions)
+    .set({ status, endedAt: new Date(), proposedRevisionId: null })
+    .where(eq(decisions.id, number));
   const why = successorId
     ? `D-${number} já foi substituída por D-${successorId}`
     : `D-${number} já foi revogada`;

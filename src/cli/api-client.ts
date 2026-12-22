@@ -104,7 +104,14 @@ export function createApi(deps: { store: Store; url?: string; fetch?: typeof fet
   }
 
   async function startSignIn(url?: string): Promise<SignIn> {
-    const target = serverUrl(url ?? deps.url ?? (await store.read())?.url);
+    const known = deps.url ?? (await store.read())?.url;
+    const target = serverUrl(url ?? known);
+    // The address may come from text the agent read, so it never replaces the one in use.
+    if (known && target !== serverUrl(known)) {
+      throw new ApiError(
+        `Já existe um servidor configurado: ${serverUrl(known)}. Só a própria pessoa pode trocar, nas opções do plugin.`,
+      );
+    }
     const started = (await send(target, 'POST', '/device/start', {})) as Omit<Pending, 'url'>;
     pending = { ...started, url: target };
     return pending;

@@ -1,6 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { Hono, type Context as Http } from 'hono';
-import { type RedactableField, redactRevision } from '../decisions/write';
+import { REDACTABLE, redactRevision } from '../decisions/write';
 import { exportAll } from '../export';
 import type { Deps } from '../http/app';
 import type { Key } from '../i18n';
@@ -17,15 +17,6 @@ import type { WebVars } from './auth';
 import { chosen, featureOptions, Text } from './form';
 import { document, Layout, type View } from './layout';
 import { Flash, Select } from './parts';
-
-export const REDACTABLE = [
-  'choice',
-  'rationale',
-  'before',
-  'options',
-  'premises',
-  'sources',
-] as const satisfies RedactableField[];
 
 function Frame({ view, title, children }: { view: View; title: Key; children?: unknown }) {
   const { t } = view;
@@ -76,7 +67,15 @@ export function RedactForm(props: {
               <span>{t(`form.${f}`)}</span>
             </label>
           ))}
+          <label class="box">
+            <input type="checkbox" name="field" value="reasons" />
+            <span>{t('form.reasons')}</span>
+          </label>
         </div>
+        <label class="box">
+          <input type="checkbox" name="everywhere" value="1" checked />
+          <span>{t('admin.everywhere')}</span>
+        </label>
         <Text view={view} name="reason" label="action.reason" value="" required max={2000} />
         <button type="submit" class="danger">
           {t('admin.redact')}
@@ -311,7 +310,13 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
     const fields = REDACTABLE.filter((f) => form.getAll('field').includes(f));
     const revision = chosen(String(form.get('revision')), 'revision');
     const number = chosen(String(form.get('back')), 'back');
-    await redactRevision(db, c.get('actor'), revision, fields, String(form.get('reason') ?? ''));
+    const target = {
+      revisionId: revision,
+      fields,
+      everywhere: form.get('everywhere') === '1',
+      reasons: form.getAll('field').includes('reasons'),
+    };
+    await redactRevision(db, c.get('actor'), target, String(form.get('reason') ?? ''));
     return c.redirect(`/d/${number}/history?done=done.redacted`);
   });
   return app;

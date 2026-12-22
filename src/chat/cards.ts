@@ -33,6 +33,7 @@ export function decisionCard(props: {
   const say = (key: Key, vars?: Record<string, string | number>) => t(lang, key, vars);
   const asked = kind === 'approve' && d.proposed ? d.proposed : d.current;
   const revoke = kind === 'retire' && d.replaces?.status !== 'pending';
+  const replaces = d.replaces?.status === 'pending' && kind !== 'contested' ? d.replaces : null;
   const heading: Key = revoke ? 'chat.revoke' : `chat.${kind}`;
   const url = `${env.publicUrl}/d/${d.number}`;
 
@@ -52,7 +53,12 @@ export function decisionCard(props: {
     { textParagraph: { text: safe(asked.title, 300) } },
     ...(kind === 'contested' ? field('action.reason', objection ?? d.replaces?.reason, 1000) : []),
     ...(revoke ? field('action.reason', d.requests.find((r) => r.kind === 'revoke')?.reason) : []),
-    ...(kind === 'retire' && !revoke ? field('decision.before', d.replaces?.choice, 800) : []),
+    ...(replaces
+      ? [
+          { textParagraph: { text: safe(say('chat.replaces', { n: replaces.number }), 200) } },
+          ...field('decision.before', replaces.choice, 800),
+        ]
+      : []),
     ...field(kind === 'ack' ? 'decision.now' : 'decision.proposal', asked.choice, 1200),
     ...(kind === 'approve' && !asked.rationale
       ? [{ textParagraph: { text: safe(say('decision.whyPending'), 60) } }]
@@ -61,7 +67,8 @@ export function decisionCard(props: {
   ];
   const link = (key: Key) => ({ text: say(key), onClick: { openLink: { url } } });
   const buttons: object[] =
-    kind === 'approve' && !note
+    // Letting go of an old decision needs both texts side by side, so it happens on the web.
+    kind === 'approve' && !note && !replaces
       ? [
           {
             text: say('action.approve'),

@@ -153,6 +153,10 @@ export function chatRoutes({ db, env, fetch: fetchImpl = fetch }: Deps): Hono {
         env,
         note: { key, name },
       });
+    const { replaces } = await getDecision(db, data.decision);
+    if (replaces?.status === 'pending') {
+      return { message: await card('chat.compare'), update: true };
+    }
     try {
       await approve(db, actor, data.decision, data.revision);
     } catch (error) {
