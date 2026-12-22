@@ -2,11 +2,11 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
 import { decisions, participants, responses, retirements } from '../db/schema';
-import { tellParticipants, tellRecorder } from '../jobs/notify';
 import { parse, reasonSchema } from './draft';
-import { retire, retirementFor } from './retire';
+import { tellParticipants, tellRecorder } from './notices';
+import { approverIdsOf, type DecisionRow, lock } from './records';
+import { retire, retirementFor } from './retirements';
 import { type Actor, DomainError, type Status } from './types';
-import { approverIdsOf, type DecisionRow, lock } from './write';
 
 export function assertHuman(actor: Actor): void {
   if (actor.via === 'agent') {
@@ -54,7 +54,7 @@ export async function settle(tx: Db, actor: Actor, number: number): Promise<Stat
     .where(eq(decisions.id, number));
   if (request) await retire(tx, request.decisionId, 'superseded', number);
   await tellParticipants(tx, number);
-  await audit(tx, actor, 'in_force', 'decision', number, { revision: revisionId });
+  await audit(tx, actor, 'in_force', ['decision', number], { revision: revisionId });
   return 'in_force';
 }
 
@@ -90,7 +90,7 @@ async function releaseIfOwn(tx: Db, actor: Actor, number: number): Promise<void>
     .update(retirements)
     .set({ status: 'approved', resolvedBy: actor.personId, resolvedAt: new Date() })
     .where(eq(retirements.id, request.id));
-  await audit(tx, actor, 'release', 'decision', request.decisionId, { verdict: 'approve' });
+  await audit(tx, actor, 'release', ['decision', request.decisionId], { verdict: 'approve' });
 }
 
 export async function approve(
@@ -119,7 +119,7 @@ export async function approve(
       throw new DomainError('invalid', 'Esta decisão não está aguardando aprovação');
     }
     await respond(tx, actor, revisionId, 'approve');
-    await audit(tx, actor, 'approve', 'decision', number, { revision: revisionId });
+    await audit(tx, actor, 'approve', ['decision', number], { revision: revisionId });
     await releaseIfOwn(tx, actor, number);
     return { status: await settle(tx, actor, number) };
   });
@@ -146,7 +146,7 @@ export async function contest(
       .set({ status, proposedRevisionId: null })
       .where(eq(decisions.id, number));
     await tellRecorder(tx, number, revisionId, actor.personId);
-    await audit(tx, actor, 'contest', 'decision', number, { revision: revisionId });
+    await audit(tx, actor, 'contest', ['decision', number], { revision: revisionId });
     return { status };
   });
 }
@@ -169,6 +169,6 @@ export async function acknowledge(
       throw new DomainError('stale', 'O texto mudou. Abra a versão atual.');
     }
     await respond(tx, actor, revisionId, 'ack');
-    await audit(tx, actor, 'ack', 'decision', number, { revision: revisionId });
+    await audit(tx, actor, 'ack', ['decision', number], { revision: revisionId });
   });
 }

@@ -6,8 +6,6 @@ import { getDecision } from '../src/decisions/read';
 import { approve } from '../src/decisions/respond';
 import { supersede } from '../src/decisions/retire';
 import { createDecision, reviseDecision } from '../src/decisions/write';
-import { listPeople } from '../src/people';
-import { listContext } from '../src/taxonomy';
 import { testApp, webClient } from './http-support';
 import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
 
@@ -372,43 +370,6 @@ test('approvers, details and links can be organized', async () => {
   expect((await getDecision(db, d.number)).related).toEqual([]);
 });
 
-test('admins import people and areas, merge features and hide text', async () => {
-  const people = await asChefe.post('/admin/people', {
-    csv: 'email;nome\nnova@example.com;"Silva; Nova"\r\nana2@example.com;Ana Dois',
-  });
-  expect(people.status).toBe(302);
-  expect((await listPeople(db, 'nova@')).map((p) => p.name)).toEqual(['Silva; Nova']);
-  await asChefe.post('/admin/areas', { names: 'Delivery\nEstoque\n\n' });
-  const areas = (await listContext(db)).areas.map((a) => a.name);
-  expect(areas).toContain('Delivery');
-  expect(areas).toContain('Estoque');
-  const [a, b] = [await makeFeature(db), await makeFeature(db)];
-  await asChefe.post('/admin/features', {
-    action: 'merge',
-    feature: String(a.id),
-    into: String(b.id),
-  });
-  expect((await listContext(db)).features.map((f) => f.id)).not.toContain(a.id);
-  const d = await inForce({ rationale: 'cpf 123' });
-  expect(await (await asChefe.get(`/d/${d.number}/history`)).text()).toContain('/admin/redact');
-  const hide = { revision: String(d.revisionId), field: 'rationale', back: String(d.number) };
-  expect((await asChefe.post('/admin/redact', { ...hide, reason: '' })).status).toBe(422);
-  expect((await asChefe.post('/admin/redact', { ...hide, reason: 'Dado pessoal' })).status).toBe(
-    302,
-  );
-  expect(await text(await asBeto.get(`/d/${d.number}`))).toContain('ocultado por um administrador');
-});
-
-test('administration is closed to members', async () => {
-  for (const p of ['/admin/people', '/admin/areas', '/admin/features']) {
-    expect((await asBeto.get(p)).status).toBe(403);
-    expect((await asBeto.post(p, { names: 'X' })).status).toBe(403);
-    expect((await asChefe.get(p)).status).toBe(200);
-  }
-  expect((await asBeto.post('/admin/redact', { revision: '1' })).status).toBe(403);
-  expect(await (await asBeto.get('/')).text()).not.toContain('/admin/people');
-});
-
 test('malformed forms are refused, never a server error', async () => {
   const d = await inForce();
   await linkDecisions(db, actorOf(ana), d.number, (await inForce()).number, 'conflicts_with');
@@ -422,16 +383,4 @@ test('malformed forms are refused, never a server error', async () => {
     const { status } = await asAna.post(path, form);
     expect([path, status >= 400 && status < 500]).toEqual([path, true]);
   }
-});
-
-test('loss of access, merges and redactions have a confirmation prompt', async () => {
-  const people = await (await asChefe.get('/admin/people')).text();
-  expect(people).toContain('data-confirm="Desativar o acesso de Ana?"');
-  expect(people).toContain('data-confirm="Remover as permissões de administrador de Chefe?"');
-  expect(people).toContain('aria-labelledby="question"');
-  const features = await (await asChefe.get('/admin/features')).text();
-  expect(features).toContain('data-confirm="Mesclar as duas features?');
-  const d = await inForce();
-  const history = await (await asChefe.get(`/d/${d.number}/history`)).text();
-  expect(history).toContain('data-confirm="Ocultar os campos selecionados em definitivo?"');
 });

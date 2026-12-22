@@ -6,8 +6,7 @@ export async function audit(
   db: Db,
   actor: Actor,
   action: string,
-  entity: string,
-  entityId: number,
+  [entity, entityId]: [entity: string, id: number],
   data?: object,
 ): Promise<void> {
   await db

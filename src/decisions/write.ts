@@ -1,4 +1,4 @@
-import { and, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, eq, inArray, max } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
@@ -12,7 +12,6 @@ import {
   responses,
   revisions,
 } from '../db/schema';
-import { ask, tellParticipants } from '../jobs/notify';
 import {
   type DraftInput,
   draftSchema,
@@ -20,43 +19,12 @@ import {
   parse,
   personIds,
   rationaleSchema,
-  reasonSchema,
 } from './draft';
+import { ask, tellParticipants } from './notices';
+import { approverIdsOf, type DecisionRow, lock, revision, type Saved } from './records';
 import { settle } from './respond';
-import { reopenRequest } from './retire';
+import { reopenRequest } from './retirements';
 import { type Actor, DomainError, type Status } from './types';
-
-const WRITE_LOCK = 7_263_001;
-
-export type DecisionRow = typeof decisions.$inferSelect;
-export type RevisionRow = typeof revisions.$inferSelect;
-export type Saved = { number: number; revisionId: number; status: Status };
-
-/**
- * Locks the decision for the rest of the transaction. All decision writes take turns on one
- * advisory lock: replacing touches the old decision, its rivals and its dependents, and writes
- * are rare enough that ordering row locks would not pay off.
- */
-export async function lock(tx: Db, number: number): Promise<DecisionRow> {
-  await tx.execute(sql`select pg_advisory_xact_lock(${WRITE_LOCK})`);
-  const [row] = await tx.select().from(decisions).where(eq(decisions.id, number)).for('update');
-  if (!row) throw new DomainError('not_found', `D-${number} não existe`);
-  return row;
-}
-
-export async function revision(tx: Db, id: number | null): Promise<RevisionRow> {
-  const [row] = await tx
-    .select()
-    .from(revisions)
-    .where(eq(revisions.id, id ?? 0));
-  if (!row) throw new DomainError('not_found', 'Versão não encontrada');
-  return row;
-}
-
-export async function approverIdsOf(tx: Db, number: number): Promise<number[]> {
-  const rows = await tx.select().from(approvers).where(eq(approvers.decisionId, number));
-  return rows.map((r) => r.personId);
-}
 
 async function assertActive(tx: Db, ids: number[]): Promise<void> {
   if (ids.length === 0) return;
@@ -160,7 +128,7 @@ export async function insertDecision(tx: Db, actor: Actor, input: DraftInput): P
   await replaceApprovers(tx, row.id, approverIds);
   await replaceParticipants(tx, row.id, input.participantIds);
   await replaceLinks(tx, row.id, input.links);
-  await audit(tx, actor, 'create', 'decision', row.id, { revision: rev.id, status });
+  await audit(tx, actor, 'create', ['decision', row.id], { revision: rev.id, status });
   return { number: row.id, revisionId: rev.id, status };
 }
 
@@ -194,6 +162,22 @@ async function assertCanSetApprovers(tx: Db, actor: Actor, row: DecisionRow): Pr
 const sameIds = (a: number[], b: number[]) =>
   a.length === b.length && a.every((id) => b.includes(id));
 
+function assertCanRevise(actor: Actor, row: DecisionRow, approverIds: number[]): void {
+  const involved = row.recordedBy === actor.personId || approverIds.includes(actor.personId);
+  if (actor.role !== 'admin' && !involved) {
+    throw new DomainError('forbidden', 'Só quem registrou, aprovadores e administradores editam');
+  }
+  if (!EDITABLE.includes(row.status)) {
+    throw new DomainError('invalid', 'Decisão em vigor não se edita: registre uma substituta');
+  }
+}
+
+/** The list sent, or the one already there, or whoever decided. */
+function wantedApprovers(input: DraftInput, current: number[]): number[] {
+  if (input.approverIds.length) return input.approverIds;
+  return current.length ? current : defaultApprovers(input);
+}
+
 export async function reviseDecision(
   db: Db,
   actor: Actor,
@@ -205,24 +189,11 @@ export async function reviseDecision(
   return db.transaction(async (tx) => {
     const row = await lock(tx, number);
     const current = await approverIdsOf(tx, number);
-    if (
-      actor.role !== 'admin' &&
-      row.recordedBy !== actor.personId &&
-      !current.includes(actor.personId)
-    ) {
-      throw new DomainError('forbidden', 'Só quem registrou, aprovadores e administradores editam');
-    }
-    if (!EDITABLE.includes(row.status)) {
-      throw new DomainError('invalid', 'Decisão em vigor não se edita: registre uma substituta');
-    }
+    assertCanRevise(actor, row, current);
     if (row.currentRevisionId !== baseRevisionId) {
       throw new DomainError('stale', 'Outra pessoa mudou esta decisão. Veja a versão atual.');
     }
-    const wanted = input.approverIds.length
-      ? input.approverIds
-      : current.length
-        ? current
-        : defaultApprovers(input);
+    const wanted = wantedApprovers(input, current);
     await assertActive(tx, input.participantIds);
     if (!sameIds(wanted, current)) {
       await assertCanSetApprovers(tx, actor, row);
@@ -244,7 +215,7 @@ export async function reviseDecision(
     await replaceLinks(tx, number, input.links);
     await reopenRequest(tx, number);
     await ask(tx, number);
-    await audit(tx, actor, 'revise', 'decision', number, { revision: rev.id, status });
+    await audit(tx, actor, 'revise', ['decision', number], { revision: rev.id, status });
     return { number, revisionId: rev.id, status };
   });
 }
@@ -282,7 +253,7 @@ export async function completeRationale(
       .where(eq(decisions.id, number));
     if (row.status !== 'in_force') await reopenRequest(tx, number);
     await ask(tx, number);
-    await audit(tx, actor, 'rationale', 'decision', number, { revision: rev.id });
+    await audit(tx, actor, 'rationale', ['decision', number], { revision: rev.id });
     return { revisionId: rev.id };
   });
 }
@@ -301,7 +272,7 @@ export async function setApprovers(
     await assertActive(tx, ids);
     const before = await approverIdsOf(tx, number);
     await replaceApprovers(tx, number, ids);
-    await audit(tx, actor, 'approvers', 'decision', number, { before, after: ids });
+    await audit(tx, actor, 'approvers', ['decision', number], { before, after: ids });
     await settle(tx, actor, number);
     await ask(tx, number);
   });
@@ -336,81 +307,6 @@ export async function updateMetadata(
     }
     await tellParticipants(tx, number);
     if (patch.links) await replaceLinks(tx, number, patch.links);
-    await audit(tx, actor, 'metadata', 'decision', number, raw);
-  });
-}
-
-export const REDACTABLE = [
-  'title',
-  'choice',
-  'rationale',
-  'before',
-  'options',
-  'premises',
-  'sources',
-  'decidedByName',
-] as const;
-export type RedactableField = (typeof REDACTABLE)[number];
-
-const HIDDEN = '[ocultado]';
-const BLANK: Record<RedactableField, unknown> = {
-  title: HIDDEN,
-  choice: null,
-  rationale: null,
-  before: null,
-  options: [],
-  premises: [],
-  sources: [],
-  decidedByName: null,
-};
-
-/** Reasons given when contesting, refusing or revoking. They belong to the whole decision. */
-async function redactReasons(tx: Db, number: number): Promise<void> {
-  await tx.execute(sql`update responses set reason = ${HIDDEN} where reason is not null
-    and revision_id in (select id from revisions where decision_id = ${number})`);
-  await tx.execute(sql`update retirements set
-      reason = case when reason is null then null else ${HIDDEN} end,
-      resolved_reason = case when resolved_reason is null then null else ${HIDDEN} end
-    where decision_id = ${number} or successor_id = ${number}`);
-}
-
-export async function redactRevision(
-  db: Db,
-  actor: Actor,
-  target: {
-    revisionId: number;
-    fields: RedactableField[];
-    /** Every version of the decision, not only this one. */
-    everywhere?: boolean;
-    reasons?: boolean;
-  },
-  rawReason: string,
-): Promise<void> {
-  const { revisionId, fields, everywhere = false, reasons = false } = target;
-  if (actor.role !== 'admin')
-    throw new DomainError('forbidden', 'Só administradores ocultam texto');
-  const reason = parse(reasonSchema, rawReason);
-  await db.transaction(async (tx) => {
-    const row = await revision(tx, revisionId);
-    const blank = Object.fromEntries(fields.map((f) => [f, BLANK[f]]));
-    await tx.execute(sql`select set_config('app.redacting', 'on', true)`);
-    await tx
-      .update(revisions)
-      .set({
-        ...blank,
-        redactedAt: new Date(),
-        redactedFields: sql`(select coalesce(jsonb_agg(distinct x), '[]') from jsonb_array_elements(
-          ${revisions.redactedFields} || ${JSON.stringify(fields)}::jsonb) x)`,
-        embedding: null,
-        embeddingModel: null,
-      })
-      .where(everywhere ? eq(revisions.decisionId, row.decisionId) : eq(revisions.id, revisionId));
-    if (reasons) await redactReasons(tx, row.decisionId);
-    await tx.execute(sql`select set_config('app.redacting', 'off', true)`);
-    await audit(tx, actor, 'redact', 'revision', revisionId, {
-      fields: reasons ? [...fields, 'reasons'] : fields,
-      everywhere,
-      reason,
-    });
+    await audit(tx, actor, 'metadata', ['decision', number], raw);
   });
 }

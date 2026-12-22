@@ -67,7 +67,7 @@ test('embedding can be refreshed on an existing revision', async () => {
 
 test('audit_log rejects update and delete', async () => {
   const person = await makePerson(db);
-  await audit(db, actorOf(person), 'test', 'decision', 1, { a: 1 });
+  await audit(db, actorOf(person), 'test', ['decision', 1], { a: 1 });
   expect(await failure(db.update(auditLog).set({ action: 'x' }))).toContain('append-only');
   expect(await failure(db.delete(auditLog))).toContain('append-only');
 });

@@ -14,8 +14,9 @@ import { people } from '../db/schema';
 import { getDecision } from '../decisions/read';
 import { approve } from '../decisions/respond';
 import { DomainError } from '../decisions/types';
-import type { Deps } from '../http/app';
+import type { Deps } from '../deps';
 import { type Key, t, translateError } from '../i18n';
+import type { Person } from '../people';
 import { decisionCard } from './cards';
 import { startLink } from './link';
 
@@ -138,33 +139,32 @@ export function chatRoutes({ db, env, fetch: fetchImpl = fetch }: Deps): Hono {
     return say('chat.link', { url: `${env.publicUrl}/chat/link?token=${token}` });
   }
 
-  async function click(event: Event): Promise<Reply> {
-    const { data } = clickSchema.safeParse(event.common?.parameters);
-    if (!data) return null;
-    const person = await personOf(event);
-    const lang = person?.lang ?? 'pt-BR';
-    if (person?.id !== data.person) return { message: { text: t(lang, 'chat.notYours') } };
+  /** Approves what the card asked, and returns the card that takes its place. */
+  async function approveFrom(data: z.output<typeof clickSchema>, person: Person): Promise<Reply> {
     const actor = { personId: person.id, role: person.role, via: 'chat' as const };
-    const card = async (key: Key, name = '') =>
-      decisionCard({
-        kind: 'approve',
-        d: await getDecision(db, data.decision),
-        person,
-        env,
-        note: { key, name },
-      });
+    const replace = async (key: Key, name = '') => {
+      const d = await getDecision(db, data.decision);
+      const card = decisionCard({ kind: 'approve', d, person, env, note: { key, name } });
+      return { message: card, update: true };
+    };
     const { replaces } = await getDecision(db, data.decision);
-    if (replaces?.status === 'pending') {
-      return { message: await card('chat.compare'), update: true };
-    }
+    if (replaces?.status === 'pending') return replace('chat.compare');
     try {
       await approve(db, actor, data.decision, data.revision);
     } catch (error) {
       if (!(error instanceof DomainError)) throw error;
-      if (error.code === 'stale') return { message: await card('chat.stale'), update: true };
-      return { message: { text: translateError(lang, error.message) } };
+      if (error.code === 'stale') return replace('chat.stale');
+      return { message: { text: translateError(person.lang ?? 'pt-BR', error.message) } };
     }
-    return { message: await card('chat.approvedBy', person.name), update: true };
+    return replace('chat.approvedBy', person.name);
+  }
+
+  async function click(event: Event): Promise<Reply> {
+    const { data } = clickSchema.safeParse(event.common?.parameters);
+    if (!data) return null;
+    const person = await personOf(event);
+    if (person?.id === data.person) return approveFrom(data, person);
+    return { message: { text: t(person?.lang ?? 'pt-BR', 'chat.notYours') } };
   }
 
   app.post('/webhooks/google-chat', async (c) => {

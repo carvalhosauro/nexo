@@ -34,7 +34,7 @@ function takeOrder() {
 
 document.addEventListener('click', (event) => {
   const link = event.target.closest('a.row-title');
-  if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (!link || modified(event)) return;
   const ids = Array.from(document.querySelectorAll('a.row-title'), (a) =>
     Number(a.pathname.split('/')[2]),
   );
@@ -108,40 +108,51 @@ function searchableList(panel) {
     owner = position = null;
   });
   input.addEventListener('input', () => render(false, owner.message));
+  const moves = {
+    ArrowDown: (n) => (active + 1) % n,
+    ArrowUp: (n) => (active + n - 1) % n,
+    Home: () => 0,
+    End: (n) => n - 1,
+  };
   input.addEventListener('keydown', (event) => {
+    const { key } = event;
     if (event.isComposing) return;
-    const n = shown.length;
-    switch (event.key) {
-      case 'ArrowDown':
-        if (n) mark((active + 1) % n);
-        break;
-      case 'ArrowUp':
-        if (n) mark((active + n - 1) % n);
-        break;
-      case 'Home':
-        mark(0);
-        break;
-      case 'End':
-        mark(n - 1);
-        break;
-      case 'Enter':
-        choose(active);
-        break;
-      case 'Escape':
-        close();
-        break;
-      case 'Tab':
-        close();
-        return;
-      default:
-        return;
-    }
-    event.preventDefault();
+    if (Object.hasOwn(moves, key)) {
+      if (shown.length) mark(moves[key](shown.length));
+    } else if (key === 'Enter') choose(active);
+    else if (key === 'Escape' || key === 'Tab') close();
+    else return;
+    // Tab closes the list and still moves on.
+    if (key !== 'Tab') event.preventDefault();
   });
   list.addEventListener('click', (event) => {
     const row = event.target.closest('[role=option]');
     if (row) choose(Number(row.dataset.index));
   });
+
+  async function show(source) {
+    const { button } = source;
+    owner = source;
+    input.value = '';
+    if (source.label) {
+      input.setAttribute('aria-label', source.label);
+      list.setAttribute('aria-label', source.label);
+    }
+    input.maxLength = source.create ? 120 : 500;
+    button.setAttribute('aria-expanded', 'true');
+    input.setAttribute('aria-expanded', 'true');
+    if (source.load) {
+      source.message = panel.dataset.loading;
+      source.items = [];
+    }
+    render(true, source.message);
+    position = showFloating(panel, button);
+    mark(active);
+    if (source.load) {
+      await source.load();
+      if (owner === source) render(!input.value, source.message);
+    }
+  }
 
   return function attach(source) {
     const { button } = source;
@@ -155,26 +166,7 @@ function searchableList(panel) {
       event.preventDefault();
       if (owner === source) return close();
       if (owner) close();
-      owner = source;
-      input.value = '';
-      if (source.label) {
-        input.setAttribute('aria-label', source.label);
-        list.setAttribute('aria-label', source.label);
-      }
-      input.maxLength = source.create ? 120 : 500;
-      button.setAttribute('aria-expanded', 'true');
-      input.setAttribute('aria-expanded', 'true');
-      if (source.load) {
-        source.message = panel.dataset.loading;
-        source.items = [];
-      }
-      render(true, source.message);
-      position = showFloating(panel, button);
-      mark(active);
-      if (source.load) {
-        await source.load();
-        if (owner === source) render(!input.value, source.message);
-      }
+      await show(source);
     });
   };
 }
@@ -234,6 +226,11 @@ function setupSelect(select, attach) {
   select.hidden = true;
   select.after(button);
 }
+
+/** Typing, or answering something that is open. */
+const busy = (el) =>
+  el.closest('input, select, textarea, [contenteditable]') ||
+  document.querySelector(':popover-open, dialog[open], .account[open]');
 
 function setupSwitcher(heading, attach) {
   const current = Number(heading.dataset.decision);
@@ -304,18 +301,8 @@ function setupSwitcher(heading, attach) {
   steps.firstElementChild.addEventListener('click', () => step(-1));
   steps.lastElementChild.addEventListener('click', () => step(1));
   addEventListener('keydown', (event) => {
-    if (
-      !['[', ']'].includes(event.key) ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.shiftKey ||
-      event.isComposing ||
-      event.repeat ||
-      event.target.closest('input, select, textarea, [contenteditable]') ||
-      document.querySelector(':popover-open, dialog[open], .account[open]')
-    )
-      return;
+    if (!['[', ']'].includes(event.key) || modified(event)) return;
+    if (event.isComposing || event.repeat || busy(event.target)) return;
     event.preventDefault();
     step(event.key === ']' ? 1 : -1);
   });

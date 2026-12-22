@@ -13,9 +13,9 @@ import { proposeRevocation, supersede } from '../decisions/retire';
 import { findRelated, searchDecisions } from '../decisions/search';
 import { type Actor, DomainError } from '../decisions/types';
 import { completeRationale, createDecision, reviseDecision } from '../decisions/write';
+import type { Deps } from '../deps';
 import type { Person } from '../people';
 import { createFeature, listContext } from '../taxonomy';
-import type { Deps } from './app';
 
 type Vars = { Variables: { actor: Actor; person: Person; token: string } };
 

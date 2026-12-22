@@ -1,4 +1,6 @@
 // Native links, forms and disclosures also work without this script.
+const command = (event) => event.ctrlKey || event.metaKey;
+const modified = (event) => command(event) || event.shiftKey || event.altKey;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 for (const group of document.querySelectorAll('[data-rows]')) {
   const button = group.querySelector('[data-add]');
@@ -29,25 +31,27 @@ const dirty = () => guarded && !leaving && ('unsaved' in guarded.dataset || cont
 
 const confirmation = document.querySelector('#confirm');
 let confirmed;
+/** Asks before a button that is hard to undo. True while the question is open. */
+function asksFirst(form, button) {
+  if (!button?.dataset.confirm || !confirmation?.showPopover || confirmed === button) return false;
+  confirmation.querySelector('p').textContent = button.dataset.confirm;
+  const accept = confirmation.querySelector('.danger');
+  accept.textContent = button.textContent;
+  accept.onclick = () => {
+    confirmation.hidePopover();
+    confirmed = button;
+    form.requestSubmit(button);
+    confirmed = null;
+  };
+  confirmation.querySelector('.second').onclick = () => confirmation.hidePopover();
+  showFloating(confirmation, button);
+  return true;
+}
+
 for (const form of document.querySelectorAll('form')) {
   form.addEventListener('submit', (event) => {
-    if (form.dataset.sent) return event.preventDefault();
     const button = event.submitter;
-    if (button?.dataset.confirm && confirmation?.showPopover && confirmed !== button) {
-      event.preventDefault();
-      confirmation.querySelector('p').textContent = button.dataset.confirm;
-      const accept = confirmation.querySelector('.danger');
-      accept.textContent = button.textContent;
-      accept.onclick = () => {
-        confirmation.hidePopover();
-        confirmed = button;
-        form.requestSubmit(button);
-        confirmed = null;
-      };
-      confirmation.querySelector('.second').onclick = () => confirmation.hidePopover();
-      showFloating(confirmation, button);
-      return;
-    }
+    if (form.dataset.sent || asksFirst(form, button)) return event.preventDefault();
     if (form.method === 'post') form.dataset.sent = '1';
     (button ?? form.querySelector('[type=submit]'))?.setAttribute('aria-busy', 'true');
     if (form === guarded) leaving = true;
@@ -60,11 +64,12 @@ addEventListener('beforeunload', (event) => {
 // A link out of a form with unsaved text asks first.
 const leave = document.querySelector('#leave');
 let target = '';
+const staysHere = (link) =>
+  link.hash && link.pathname === location.pathname && link.search === location.search;
 addEventListener('click', (event) => {
   const link = event.target.closest('a[href]');
-  const elsewhere = event.ctrlKey || event.metaKey || event.shiftKey || link?.target === '_blank';
-  if (!leave || !link || elsewhere || event.defaultPrevented || !dirty()) return;
-  if (link.hash && link.pathname === location.pathname && link.search === location.search) return;
+  if (!leave || !link || event.defaultPrevented || !dirty()) return;
+  if (modified(event) || link.target === '_blank' || staysHere(link)) return;
   event.preventDefault();
   target = link.href;
   setOrigin(leave, link);
@@ -164,21 +169,21 @@ if (save) {
   save.setAttribute('aria-keyshortcuts', 'Control+s Meta+s');
   save.title = `${save.textContent} (Ctrl / ⌘ + S)`;
 }
+function seeksSearch(event) {
+  if (command(event)) return event.key === 'k';
+  return event.key === '/' && !/^(input|textarea|select)$/i.test(event.target.tagName);
+}
 addEventListener('keydown', (event) => {
   if (event.isComposing || document.querySelector('dialog[open], :is(:popover-open)')) return;
-  if ((event.ctrlKey || event.metaKey) && event.key === 's' && guarded) {
+  if (command(event) && event.key === 's' && guarded) {
     event.preventDefault();
     guarded.requestSubmit(save);
   }
-  const typing = /^(input|textarea|select)$/i.test(event.target.tagName);
-  const find = event.key === '/' && !typing && !event.ctrlKey && !event.metaKey;
-  const jump = event.key === 'k' && (event.ctrlKey || event.metaKey);
-  if ((find || jump) && document.body.classList.contains('workspace')) {
-    event.preventDefault();
-    const search = document.querySelector('#q');
-    if (search) search.focus();
-    else if (!dirty()) location.href = '/#q';
-  }
+  if (!seeksSearch(event) || !document.body.classList.contains('workspace')) return;
+  event.preventDefault();
+  const search = document.querySelector('#q');
+  if (search) search.focus();
+  else if (!dirty()) location.href = '/#q';
 });
 
 const account = document.querySelector('.account');
@@ -194,214 +199,37 @@ if (account) {
   });
 }
 
+/** The list an element belongs to, for moving with the arrow keys. */
+function siblingsOf(el) {
+  if (el.closest('.account') && account.open) return account.querySelectorAll('button');
+  const rowMenu = el.closest('#row-menu');
+  if (rowMenu) return rowMenu.querySelectorAll('button, a');
+  if (el.matches('.row-title')) return document.querySelectorAll('.row-title');
+  return el.matches('nav a') ? el.closest('nav').querySelectorAll('a') : [];
+}
+
+/** The ends meet. From outside the list, down starts at the top and up at the bottom. */
+function nextOf(items, el, key) {
+  const i = items.indexOf(el);
+  if (key === 'Home' || (i < 0 && key === 'ArrowDown')) return items[0];
+  if (key === 'End' || i < 0) return items.at(-1);
+  return items.at((i + (key === 'ArrowDown' ? 1 : -1)) % items.length);
+}
+
+function foldFilters(filters) {
+  filters.open = false;
+  filters.querySelector('summary').focus();
+}
+
 // Arrow keys complement normal tab order and keep native text editing intact.
 addEventListener('keydown', (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (modified(event)) return;
   const el = event.target;
-  if (event.key === 'Escape' && el.closest('.filters[open]') && !el.matches('select')) {
-    const filters = el.closest('.filters');
-    filters.open = false;
-    filters.querySelector('summary').focus();
-    return;
-  }
-  const down = event.key === 'ArrowDown';
-  if (!down && !['ArrowUp', 'Home', 'End'].includes(event.key)) return;
-  let items;
-  if (el.closest('.account') && account.open) items = account.querySelectorAll('button');
-  else if (el.closest('#row-menu')) items = el.closest('#row-menu').querySelectorAll('button, a');
-  else if (el.matches('.row-title')) items = document.querySelectorAll('.row-title');
-  else if (el.matches('nav a')) items = el.closest('nav').querySelectorAll('a');
-  else return;
-  const visible = Array.from(items).filter((item) => item.getClientRects().length);
+  const filters = el.closest('.filters[open]');
+  if (event.key === 'Escape' && filters && !el.matches('select')) return foldFilters(filters);
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  const visible = Array.from(siblingsOf(el)).filter((item) => item.getClientRects().length);
   if (!visible.length) return;
   event.preventDefault();
-  const i = visible.indexOf(el);
-  let next = (i + (down ? 1 : -1)) % visible.length;
-  if (event.key === 'Home' || (i < 0 && down)) next = 0;
-  if (event.key === 'End' || (i < 0 && !down)) next = -1;
-  visible.at(next).focus();
+  nextOf(visible, el, event.key).focus();
 });
-
-// ref-library → popover-picker. The same placement keeps row actions and
-// confirmations attached to their triggers while the viewport changes.
-const GAP_PX = 6;
-const EDGE_PX = 8;
-function showFloating(panel, trigger, point) {
-  panel.hidden = false;
-  trigger.focus({ preventScroll: true });
-  panel.showPopover({ source: trigger });
-  const field = panel.querySelector('[role=combobox]');
-  function position() {
-    const rect = point ?? trigger.getBoundingClientRect();
-    if (rect.bottom < 0 || rect.top > innerHeight) {
-      panel.hidePopover();
-      return;
-    }
-    panel.style.maxHeight = '';
-    // On phones the soft keyboard can shrink only the visual viewport.
-    const start = visualViewport?.offsetTop ?? 0;
-    const end = start + (visualViewport?.height ?? innerHeight);
-    const below = end - rect.bottom - GAP_PX - EDGE_PX;
-    const above = rect.top - start - GAP_PX - EDGE_PX;
-    const top = panel.offsetHeight > below && above > below;
-    const room = top ? above : below;
-    if (panel.offsetHeight > room) panel.style.maxHeight = `${Math.max(0, room)}px`;
-    const width = panel.offsetWidth;
-    const anchor = field || point ? rect.left : rect.right - width;
-    const x = Math.max(EDGE_PX, Math.min(anchor, innerWidth - width - EDGE_PX));
-    const y = top ? rect.top - panel.offsetHeight - GAP_PX : rect.bottom + GAP_PX;
-    const origin = Math.min(width, Math.max(0, rect.left + rect.width / 2 - x));
-    panel.style.left = `${x}px`;
-    panel.style.top = `${y}px`;
-    panel.style.transformOrigin = `${origin}px ${top ? 'bottom' : 'top'}`;
-    panel.dataset.side = top ? 'top' : 'bottom';
-  }
-  function scroll(event) {
-    if (panel.contains(event.target)) return;
-    if (point) panel.hidePopover();
-    else position();
-  }
-  addEventListener('scroll', scroll, true);
-  addEventListener('resize', position);
-  visualViewport?.addEventListener('resize', position);
-  visualViewport?.addEventListener('scroll', position);
-  panel.addEventListener(
-    'beforetoggle',
-    () => {
-      removeEventListener('scroll', scroll, true);
-      removeEventListener('resize', position);
-      visualViewport?.removeEventListener('resize', position);
-      visualViewport?.removeEventListener('scroll', position);
-    },
-    { once: true },
-  );
-  position();
-  (field ?? panel.querySelector('button')).focus({ preventScroll: true });
-  return position;
-}
-
-const menu = document.querySelector('#row-menu');
-if (menu?.showPopover) {
-  const copy = menu.querySelector('button');
-  const open = menu.querySelector('[target]');
-  let current;
-  for (const button of document.querySelectorAll('.row-actions')) {
-    const row = button.closest('.decision-row');
-    const link = row.querySelector('.row-title');
-    button.hidden = false;
-    button.popoverTargetElement = menu;
-    function show(point) {
-      if (menu.matches(':popover-open')) {
-        menu.hidePopover();
-        if (current === button && !point) return;
-      }
-      current = button;
-      open.href = link.href;
-      menu.querySelector('[data-history]').href = `${link.href}/history`;
-      showFloating(menu, button, point);
-      button.setAttribute('aria-expanded', 'true');
-    }
-    button.addEventListener('click', (event) => {
-      event.preventDefault();
-      show();
-    });
-    row.addEventListener('contextmenu', (event) => {
-      if (event.shiftKey || event.target.closest('.meta, button') || getSelection().toString())
-        return;
-      event.preventDefault();
-      show(event.button === 2 ? new DOMRect(event.clientX, event.clientY) : null);
-    });
-  }
-  menu.addEventListener('beforetoggle', (event) => {
-    if (event.newState === 'closed') current.setAttribute('aria-expanded', 'false');
-  });
-  menu.addEventListener('click', (event) => {
-    if (event.target.closest('a')) menu.hidePopover();
-  });
-  copy.addEventListener('click', async () => {
-    menu.hidePopover();
-    try {
-      await navigator.clipboard.writeText(open.href);
-      notify(copy.dataset.success);
-    } catch {
-      notify(copy.dataset.error);
-    }
-  });
-}
-
-const toast = document.querySelector('#feedback .toast');
-function notify(message, undo) {
-  const action = toast.querySelector('[data-undo]');
-  toast.querySelector('span').textContent = message;
-  action.hidden = !undo;
-  const dismiss = () => {
-    if (toast.contains(document.activeElement)) origin.focus({ preventScroll: true });
-    toast.hidden = true;
-  };
-  const origin = document.activeElement;
-  action.onclick = () => {
-    undo();
-    dismiss();
-  };
-  toast.querySelector('[data-dismiss]').onclick = dismiss;
-  document.querySelector('main .toast')?.remove();
-  toast.hidden = false;
-  for (const animation of toast.getAnimations()) animation.currentTime = 0;
-}
-
-const theme = document.querySelector('.theme');
-if (theme) {
-  theme.hidden = false;
-  const root = document.documentElement;
-  function apply(value) {
-    theme.classList.add('switched');
-    if (value) root.dataset.theme = value;
-    else delete root.dataset.theme;
-    // biome-ignore lint/suspicious/noDocumentCookie: the preference must also work on HTTP intranets.
-    document.cookie = `nexo_theme=${value ?? ''}; Path=/; Max-Age=${value ? 31536000 : 0}; SameSite=Lax`;
-  }
-  theme.addEventListener('click', () => {
-    const previous = root.dataset.theme;
-    const next = getComputedStyle(root).colorScheme === 'dark' ? 'light' : 'dark';
-    apply(next);
-    notify(theme.dataset[next], () => apply(previous));
-  });
-}
-
-// ref-library → warm-tooltips. Keyboard focus and hover share one delay per group.
-const TIP_DELAY_MS = 450;
-const TIP_WARM_MS = 40;
-const TIP_COOL_MS = 700;
-for (const group of document.querySelectorAll('.steps, .bar, .rows:has(.row-actions)')) {
-  group.style.setProperty('--tip-delay', `${TIP_DELAY_MS}ms`);
-  group.style.setProperty('--tip-warm', `${TIP_WARM_MS}ms`);
-  let warmTimer, coolTimer, hovered, focused;
-  function update(event) {
-    if (event.pointerType === 'touch') return;
-    const trigger = event.target.closest('[data-tip]');
-    if (!trigger || trigger.contains(event.relatedTarget)) return;
-    const entering = event.type === 'pointerover' || event.type === 'focusin';
-    if (event.type.startsWith('focus')) focused = entering && trigger.matches(':focus-visible');
-    else hovered = entering;
-    clearTimeout(coolTimer);
-    if (!hovered && !focused) {
-      clearTimeout(warmTimer);
-      coolTimer = setTimeout(() => group.classList.remove('tips-warm'), TIP_COOL_MS);
-    } else if (entering) {
-      group.classList.remove('tips-dismissed');
-      clearTimeout(warmTimer);
-      warmTimer = setTimeout(() => group.classList.add('tips-warm'), TIP_DELAY_MS);
-    }
-  }
-  for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
-    group.addEventListener(type, update);
-  }
-  function dismiss() {
-    clearTimeout(warmTimer);
-    group.classList.add('tips-dismissed');
-  }
-  group.addEventListener('click', dismiss);
-  addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && (hovered || focused)) dismiss();
-  });
-}

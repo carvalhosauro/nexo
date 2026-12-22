@@ -28,6 +28,31 @@ export function googleKeys(url: string, fetchImpl: typeof fetch = fetch): KeySou
 const decode = (part: string): Claims =>
   JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
 
+/** Whether the token is meant for us and still valid. The signature is checked apart. */
+function acceptable(header: Claims, claims: Claims, audience: string, issuers: string[]): boolean {
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string') return false;
+  if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) return false;
+  if (typeof claims.iat === 'number' && claims.iat * 1000 > Date.now() + SKEW_MS) return false;
+  return claims.aud === audience && issuers.includes(String(claims.iss));
+}
+
+async function signedBy(jwk: Key, content: string, signature: string): Promise<boolean> {
+  const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey(
+    'jwk',
+    { kty: jwk.kty, n: jwk.n, e: jwk.e },
+    algorithm,
+    false,
+    ['verify'],
+  );
+  return crypto.subtle.verify(
+    algorithm.name,
+    key,
+    Buffer.from(signature, 'base64url'),
+    new TextEncoder().encode(content),
+  );
+}
+
 /** The claims of a valid, unexpired token for this audience, or null. */
 export async function verifyGoogleJwt(
   token: string,
@@ -36,32 +61,16 @@ export async function verifyGoogleJwt(
   keys: KeySource,
 ): Promise<Claims | null> {
   try {
-    const [rawHeader = '', rawPayload = '', rawSignature = '', ...rest] = token.split('.');
-    if (rest.length || !audience) return null;
+    const parts = token.split('.');
+    if (parts.length !== 3 || !audience) return null;
+    const [rawHeader, rawPayload, rawSignature] = parts as [string, string, string];
     const header = decode(rawHeader);
     const claims = decode(rawPayload);
-    if (header.alg !== 'RS256' || typeof header.kid !== 'string') return null;
-    if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) return null;
-    if (typeof claims.iat === 'number' && claims.iat * 1000 > Date.now() + SKEW_MS) return null;
-    if (claims.aud !== audience || !issuers.includes(String(claims.iss))) return null;
+    if (!acceptable(header, claims, audience, issuers)) return null;
     const byKid = (list: Key[]) => list.find((k) => k.kid === header.kid);
     const jwk = byKid(await keys()) ?? byKid(await keys({ refresh: true }));
     if (jwk?.kty !== 'RSA') return null;
-    const algorithm = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-    const key = await crypto.subtle.importKey(
-      'jwk',
-      { kty: jwk.kty, n: jwk.n, e: jwk.e },
-      algorithm,
-      false,
-      ['verify'],
-    );
-    const valid = await crypto.subtle.verify(
-      algorithm.name,
-      key,
-      Buffer.from(rawSignature, 'base64url'),
-      new TextEncoder().encode(`${rawHeader}.${rawPayload}`),
-    );
-    return valid ? claims : null;
+    return (await signedBy(jwk, `${rawHeader}.${rawPayload}`, rawSignature)) ? claims : null;
   } catch (error) {
     console.error('google token not verified:', (error as Error).message);
     return null;

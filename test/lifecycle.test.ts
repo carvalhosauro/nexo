@@ -2,12 +2,13 @@ import { beforeAll, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../src/db/client';
 import { auditLog, responses } from '../src/db/schema';
-import { featureTimeline, getDecision, myQueue } from '../src/decisions/read';
+import { featureTimeline, myQueue } from '../src/decisions/lists';
+import { getDecision } from '../src/decisions/read';
+import { redactRevision } from '../src/decisions/redact';
 import { acknowledge, approve, contest } from '../src/decisions/respond';
 import {
   completeRationale,
   createDecision,
-  redactRevision,
   reviseDecision,
   setApprovers,
   updateMetadata,

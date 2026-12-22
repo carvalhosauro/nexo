@@ -12,7 +12,7 @@ const accountSchema = z.object({
 });
 
 /** The JSON key as downloaded, or the same in base64. */
-export function parseAccount(value: string) {
+function parseAccount(value: string) {
   try {
     const json = value.trim().startsWith('{')
       ? value

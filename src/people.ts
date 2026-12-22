@@ -31,7 +31,7 @@ export async function invitePeople(
   if (rows.length === 0) return { created: 0, existing: 0 };
   return db.transaction(async (tx) => {
     const added = await tx.insert(people).values(rows).onConflictDoNothing().returning();
-    for (const p of added) await audit(tx, actor, 'invite', 'person', p.id);
+    for (const p of added) await audit(tx, actor, 'invite', ['person', p.id]);
     return { created: added.length, existing: rows.length - added.length };
   });
 }
@@ -65,7 +65,7 @@ export async function setPersonRole(
   await db.transaction(async (tx) => {
     if (role === 'member') await assertAnotherAdmin(tx, personId);
     await tx.update(people).set({ role }).where(eq(people.id, personId));
-    await audit(tx, actor, 'role', 'person', personId, { role });
+    await audit(tx, actor, 'role', ['person', personId], { role });
   });
 }
 
@@ -85,6 +85,6 @@ export async function setPersonActive(
         .where(and(eq(sessions.personId, personId), isNull(sessions.revokedAt)));
     }
     await tx.update(people).set({ active }).where(eq(people.id, personId));
-    await audit(tx, actor, 'active', 'person', personId, { active });
+    await audit(tx, actor, 'active', ['person', personId], { active });
   });
 }

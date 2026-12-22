@@ -1,7 +1,8 @@
 import { asc, getTableColumns } from 'drizzle-orm';
 import type { Db } from './db/client';
 import * as s from './db/schema';
-import { type Key, type Lang, t } from './i18n';
+import { exportDates, markdownOf, pathOf } from './export-markdown';
+import type { Lang } from './i18n';
 
 /** Everything the server knows about decisions. Chat accounts, sessions and vectors stay out. */
 async function readAll(db: Db) {
@@ -65,138 +66,6 @@ async function readAll(db: Db) {
 }
 
 export type ExportFile = Awaited<ReturnType<typeof readAll>>;
-type Decision = ExportFile['decisions'][number];
-type Revision = Decision['revisions'][number];
-
-const slug = (title: string) =>
-  title
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 60)
-    .replace(/^-|-$/g, '') || 'sem-titulo';
-
-const pathOf = (d: Decision) =>
-  `decisoes/D-${d.number}-${slug(d.revisions.at(-1)?.title ?? '')}.md`;
-
-function exportDates(lang: Lang) {
-  const options = {
-    timeZone: 'UTC',
-    year: 'numeric',
-    month: lang === 'en' ? 'short' : '2-digit',
-  } as const;
-  const month = new Intl.DateTimeFormat(lang, options);
-  const full = new Intl.DateTimeFormat(lang, { ...options, day: '2-digit' });
-  return (iso: string, monthOnly = false) => (monthOnly ? month : full).format(new Date(iso));
-}
-
-function markdownOf(
-  d: Decision,
-  all: ExportFile,
-  lang: Lang,
-  day: ReturnType<typeof exportDates>,
-): string {
-  const say = (key: Key, vars?: Record<string, string | number>) => t(lang, key, vars);
-  const nameOf = (id: number | null) => all.people.find((p) => p.id === id)?.name ?? '?';
-  const names = (ids: number[]) => ids.map(nameOf).join(', ') || say('decision.noneYet');
-  const feature = all.features.find((f) => f.id === d.featureId);
-  const area = all.areas.find((a) => a.id === feature?.areaId);
-  const refer = (n: number | null) => {
-    const to = all.decisions.find((x) => x.number === n);
-    const title = to?.revisions.find((r) => r.id === to.currentRevisionId)?.title;
-    return to ? `[D-${n}: ${title}](${pathOf(to).split('/')[1]})` : `D-${n}`;
-  };
-
-  const text = (r: Revision, field: 'choice' | 'rationale' | 'before', empty: string) =>
-    r[field] ?? (r.redactedFields.includes(field) ? `_${say('decision.redacted')}_` : empty);
-  const list = (r: Revision, field: 'options' | 'premises' | 'sources', items: string[]) =>
-    r.redactedFields.includes(field) && !items.length
-      ? [`_${say('decision.redacted')}_`]
-      : items.map((x) => `- ${x}`);
-  const section = (key: Key, lines: string[]) =>
-    lines.length ? ['', `### ${say(key)}`, '', ...lines] : [];
-
-  const version = (r: Revision) => {
-    const decided = r.decidedOn
-      ? day(r.decidedOn, r.decidedPrecision === 'month')
-      : say('form.none');
-    const by = r.decidedByPerson
-      ? nameOf(r.decidedByPerson)
-      : (r.decidedByName ?? say('form.none'));
-    return [
-      '',
-      `## ${say('export.version', { n: r.n })}: ${r.title}`,
-      '',
-      `${say('decision.recorded')} ${nameOf(r.author)}, ${day(r.createdAt.toISOString())}. ` +
-        `${say('decision.decidedBy')}: ${by}, ${decided}.`,
-      ...section('form.choice', [text(r, 'choice', say('decision.noChoice'))]),
-      ...section('decision.why', [text(r, 'rationale', say('decision.whyPending'))]),
-      ...(r.before || r.redactedFields.includes('before')
-        ? section('decision.before', [text(r, 'before', '')])
-        : []),
-      ...section(
-        'form.options',
-        list(
-          r,
-          'options',
-          r.options.map(
-            (o) =>
-              `${say(o.discarded ? 'decision.discarded' : 'decision.considered')}: ${o.text}` +
-              (o.reason ? ` (${o.reason})` : ''),
-          ),
-        ),
-      ),
-      ...section('form.premises', list(r, 'premises', r.premises)),
-      ...section(
-        'form.sources',
-        list(
-          r,
-          'sources',
-          r.sources.map((x) =>
-            [say(`source.${x.kind}`), x.url, x.excerpt && `"${x.excerpt}"`]
-              .filter(Boolean)
-              .join(' · '),
-          ),
-        ),
-      ),
-      ...section(
-        'export.answers',
-        r.responses.map(
-          (x) =>
-            `- ${nameOf(x.personId)}: ${say(`export.${x.kind}`)}, ${day(x.createdAt.toISOString())}` +
-            (x.reason ? `. ${x.reason}` : ''),
-        ),
-      ),
-    ];
-  };
-
-  const current = d.revisions.find((r) => r.id === d.currentRevisionId) ?? d.revisions.at(-1);
-  const changes = all.retirements.filter(
-    (r) => r.decisionId === d.number || r.successorId === d.number,
-  );
-  const relations = all.relations.filter((r) => r.fromId === d.number);
-  return [
-    `# D-${d.number}: ${current?.title}`,
-    '',
-    `- ${say('export.status')}: ${say(`status.${d.status}`)}`,
-    `- ${say('form.feature')}: ${area?.name} › ${feature?.name}`,
-    `- ${say('form.approvers')}: ${names(d.approverIds)}`,
-    `- ${say('form.participants')}: ${names(d.participantIds)}`,
-    ...d.links.map((l) => `- ${say(`link.${l.kind}`)}: ${l.url}`),
-    ...relations.map((r) => `- ${say(`export.${r.kind}`)}: ${refer(r.toId)}`),
-    ...changes.map((r) => {
-      const what =
-        r.kind === 'revoke'
-          ? say('export.revoke')
-          : say('export.supersede', { old: refer(r.decisionId), new: refer(r.successorId) });
-      const why = [r.reason, r.resolvedReason].filter(Boolean).join(' / ');
-      return `- ${what} (${say(`export.${r.status}`)})${why ? `: ${why}` : ''}`;
-    }),
-    ...[...d.revisions].reverse().flatMap(version),
-    '',
-  ].join('\n');
-}
 
 export async function exportAll(
   db: Db,

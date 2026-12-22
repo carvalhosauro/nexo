@@ -21,7 +21,7 @@ export async function createAreas(db: Db, actor: Actor, raw: string[]): Promise<
       .values(names.map((name) => ({ name })))
       .onConflictDoNothing()
       .returning();
-    for (const a of added) await audit(tx, actor, 'create', 'area', a.id, { name: a.name });
+    for (const a of added) await audit(tx, actor, 'create', ['area', a.id], { name: a.name });
   });
 }
 
@@ -54,7 +54,7 @@ export async function createFeature(
     if (near.length && !input.confirmed) return { similar: refs(near) };
     const [row] = await tx.insert(features).values({ areaId: area.id, name }).returning();
     if (!row) throw new Error('feature not inserted');
-    await audit(tx, actor, 'create', 'feature', row.id, { name });
+    await audit(tx, actor, 'create', ['feature', row.id], { name });
     return { created: { id: row.id, name, area: area.name } };
   });
 }
@@ -81,7 +81,7 @@ export async function renameFeature(
     if (row.name === name) return;
     await tx.update(features).set({ name }).where(eq(features.id, id));
     await tx.insert(featureAliases).values({ featureId: id, name: row.name }).onConflictDoNothing();
-    await audit(tx, actor, 'rename', 'feature', id, { from: row.name, to: name });
+    await audit(tx, actor, 'rename', ['feature', id], { from: row.name, to: name });
   });
 }
 
@@ -101,7 +101,7 @@ export async function mergeFeatures(
       union select ${intoId}::int, ${from.name}::text on conflict do nothing`);
     await tx.delete(featureAliases).where(eq(featureAliases.featureId, fromId));
     await tx.update(features).set({ mergedInto: intoId }).where(eq(features.id, fromId));
-    await audit(tx, actor, 'merge', 'feature', fromId, { into: intoId });
+    await audit(tx, actor, 'merge', ['feature', fromId], { into: intoId });
   });
 }
 
@@ -162,27 +162,21 @@ export function parseCsv(input: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
-  let quoted = false;
-  const endRow = () => {
+  const endCell = () => {
     row.push(cell.trim());
-    if (row.some((c) => c !== '')) rows.push(row);
-    row = [];
     cell = '';
   };
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text[i];
-    if (quoted) {
-      if (c !== '"') cell += c;
-      else if (text[i + 1] === '"') {
-        cell += '"';
-        i += 1;
-      } else quoted = false;
-    } else if (c === '"') quoted = true;
-    else if (c === separator) {
-      row.push(cell.trim());
-      cell = '';
-    } else if (c === '\n') endRow();
-    else if (c !== '\r') cell += c;
+  const endRow = () => {
+    endCell();
+    if (row.some((c) => c !== '')) rows.push(row);
+    row = [];
+  };
+  // A quoted stretch, where "" is a quote and separators are plain text, or a single character.
+  for (const [token, quoted] of text.matchAll(/"([^"]*(?:""[^"]*)*)(?:"|$)|[^"]/g)) {
+    if (quoted !== undefined) cell += quoted.replaceAll('""', '"');
+    else if (token === separator) endCell();
+    else if (token === '\n') endRow();
+    else if (token !== '\r') cell += token;
   }
   endRow();
   return rows;

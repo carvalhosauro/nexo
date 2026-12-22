@@ -1,4 +1,4 @@
-import type { DecisionSummary } from '../decisions/read';
+import type { DecisionSummary } from '../decisions/lists';
 import type { Status } from '../decisions/types';
 import { Icon } from './icon';
 import type { View } from './layout';
@@ -150,12 +150,12 @@ export const Prose = ({ children }: { children: string }) => <div class="prose">
 
 /** A link only when the address is a web one. */
 export function SafeLink({ url, children }: { url: string | null; children?: unknown }) {
-  return url && /^https?:\/\//i.test(url) ? (
+  const shown = <>{children ?? url}</>;
+  if (!url || !/^https?:\/\//i.test(url)) return shown;
+  return (
     <a href={url} rel="noreferrer noopener" target="_blank">
-      {children ?? url}
+      {shown}
     </a>
-  ) : (
-    <>{children ?? url}</>
   );
 }
 

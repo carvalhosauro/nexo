@@ -1,22 +1,14 @@
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
-import { decisions, retirements } from '../db/schema';
-import { ask, askToRevoke, tellRecorder } from '../jobs/notify';
+import { retirements } from '../db/schema';
 import { type DraftInput, draftSchema, parse, reasonSchema } from './draft';
+import { ask, askToRevoke } from './notices';
+import { approverIdsOf, lock, revision, type Saved } from './records';
 import { assertHuman, settle } from './respond';
+import { type RetirementRow, retire, turnDown } from './retirements';
 import { type Actor, DomainError } from './types';
-import { approverIdsOf, insertDecision, lock, revision, type Saved } from './write';
-
-export type RetirementRow = typeof retirements.$inferSelect;
-
-export async function retirementFor(
-  tx: Db,
-  successorId: number,
-): Promise<RetirementRow | undefined> {
-  const [row] = await tx.select().from(retirements).where(eq(retirements.successorId, successorId));
-  return row;
-}
+import { insertDecision } from './write';
 
 export async function supersede(
   db: Db,
@@ -41,7 +33,7 @@ export async function supersede(
       requestedBy: actor.personId,
     });
     await ask(tx, saved.number);
-    await audit(tx, actor, 'propose_supersede', 'decision', oldNumber, { by: saved.number });
+    await audit(tx, actor, 'propose_supersede', ['decision', oldNumber], { by: saved.number });
     return saved;
   });
 }
@@ -73,9 +65,60 @@ export async function proposeRevocation(
       .returning();
     if (!created) throw new Error('retirement not inserted');
     await askToRevoke(tx, number, row.currentRevisionId ?? 0, created.id);
-    await audit(tx, actor, 'propose_revoke', 'decision', number, { id: created.id });
+    await audit(tx, actor, 'propose_revoke', ['decision', number], { id: created.id });
     return { retirementId: created.id };
   });
+}
+
+/** Locks the old decision, then reads the request that nobody else can change now. */
+async function lockRequest(tx: Db, id: number): Promise<RetirementRow> {
+  const read = async () => {
+    const [row] = await tx.select().from(retirements).where(eq(retirements.id, id));
+    if (!row) throw new DomainError('not_found', 'Pedido não encontrado');
+    return row;
+  };
+  await lock(tx, (await read()).decisionId);
+  return read();
+}
+
+/** Whether the person approved the old decision. Administrators may answer without it. */
+async function assertMayResolve(tx: Db, actor: Actor, request: RetirementRow): Promise<boolean> {
+  const isApprover = (await approverIdsOf(tx, request.decisionId)).includes(actor.personId);
+  if (!isApprover && actor.role !== 'admin') {
+    throw new DomainError('forbidden', 'Só quem aprovou a decisão antiga libera a troca');
+  }
+  return isApprover;
+}
+
+async function assertSuccessorSeen(tx: Db, request: RetirementRow, seen?: number): Promise<void> {
+  if (request.successorId === null) return;
+  const successor = await lock(tx, request.successorId);
+  if (successor.currentRevisionId !== seen) {
+    throw new DomainError('stale', 'O texto mudou. Abra a versão atual.');
+  }
+}
+
+async function close(tx: Db, actor: Actor, id: number, approved: boolean, reason?: string) {
+  await tx
+    .update(retirements)
+    .set({
+      status: approved ? 'approved' : 'rejected',
+      resolvedBy: actor.personId,
+      resolvedReason: reason ?? null,
+      resolvedAt: new Date(),
+    })
+    .where(eq(retirements.id, id));
+}
+
+/** What the answer changes in the decisions themselves. */
+async function carryOut(tx: Db, actor: Actor, request: RetirementRow, approved: boolean) {
+  if (request.kind === 'revoke') {
+    if (approved) await retire(tx, request.decisionId, 'revoked', null);
+    return;
+  }
+  if (request.successorId === null) return;
+  if (approved) await settle(tx, actor, request.successorId);
+  else await turnDown(tx, request.successorId, actor.personId);
 }
 
 export async function resolveRetirement(
@@ -86,127 +129,22 @@ export async function resolveRetirement(
   opts: { reason?: string; seenRevisionId?: number } = {},
 ): Promise<void> {
   assertHuman(actor);
+  const approved = verdict === 'approve';
   await db.transaction(async (tx) => {
-    const [found] = await tx.select().from(retirements).where(eq(retirements.id, retirementId));
-    if (!found) throw new DomainError('not_found', 'Pedido não encontrado');
-    await lock(tx, found.decisionId);
-    // Read again now that nobody else can change it.
-    const [request] = await tx.select().from(retirements).where(eq(retirements.id, retirementId));
-    if (!request) throw new DomainError('not_found', 'Pedido não encontrado');
-
-    const isApprover = (await approverIdsOf(tx, request.decisionId)).includes(actor.personId);
-    if (!isApprover && actor.role !== 'admin') {
-      throw new DomainError('forbidden', 'Só quem aprovou a decisão antiga libera a troca');
-    }
-    const reason =
-      verdict === 'reject' || !isApprover ? parse(reasonSchema, opts.reason ?? '') : opts.reason;
-
-    if (request.successorId !== null) {
-      const successor = await lock(tx, request.successorId);
-      if (successor.currentRevisionId !== opts.seenRevisionId) {
-        throw new DomainError('stale', 'O texto mudou. Abra a versão atual.');
-      }
-    }
+    const request = await lockRequest(tx, retirementId);
+    const isApprover = await assertMayResolve(tx, actor, request);
+    const mustExplain = !approved || !isApprover;
+    const reason = mustExplain ? parse(reasonSchema, opts.reason ?? '') : opts.reason;
+    await assertSuccessorSeen(tx, request, opts.seenRevisionId);
+    if (request.status === 'approved' && approved) return;
     if (request.status !== 'pending') {
-      if (request.status === 'approved' && verdict === 'approve') return;
       throw new DomainError('invalid', 'Este pedido já foi respondido');
     }
-
-    await tx
-      .update(retirements)
-      .set({
-        status: verdict === 'approve' ? 'approved' : 'rejected',
-        resolvedBy: actor.personId,
-        resolvedReason: reason ?? null,
-        resolvedAt: new Date(),
-      })
-      .where(eq(retirements.id, retirementId));
+    await close(tx, actor, request.id, approved, reason);
     const action = isApprover ? 'release' : 'release_override';
     // The reason lives in the request, where an administrator can hide it. An override keeps a copy.
     const data = isApprover ? { verdict } : { verdict, reason };
-    await audit(tx, actor, action, 'decision', request.decisionId, data);
-
-    if (request.kind === 'revoke') {
-      if (verdict === 'approve') await retire(tx, request.decisionId, 'revoked', null);
-    } else if (request.successorId !== null) {
-      if (verdict === 'approve') await settle(tx, actor, request.successorId);
-      else await turnDown(tx, request.successorId, actor.personId);
-    }
+    await audit(tx, actor, action, ['decision', request.decisionId], data);
+    await carryOut(tx, actor, request, approved);
   });
-}
-
-/** The replacement was refused, so its author has to look at it again. */
-async function turnDown(tx: Db, successorId: number, by: number | null): Promise<void> {
-  const [row] = await tx
-    .update(decisions)
-    .set({ status: 'contested' })
-    .where(eq(decisions.id, successorId))
-    .returning();
-  if (row?.currentRevisionId) await tellRecorder(tx, successorId, row.currentRevisionId, by);
-}
-
-/** Ends a decision, closes the other requests about it and flags what depended on it. */
-export async function retire(
-  tx: Db,
-  number: number,
-  status: 'superseded' | 'revoked',
-  successorId: number | null,
-): Promise<void> {
-  // A reason still under suggestion ends with it.
-  await tx
-    .update(decisions)
-    .set({ status, endedAt: new Date(), proposedRevisionId: null })
-    .where(eq(decisions.id, number));
-  const why = successorId
-    ? `D-${number} já foi substituída por D-${successorId}`
-    : `D-${number} já foi revogada`;
-  const rivals = await tx
-    .update(retirements)
-    .set({ status: 'rejected', resolvedReason: why, resolvedAt: new Date() })
-    .where(
-      and(
-        eq(retirements.decisionId, number),
-        ne(retirements.status, 'rejected'),
-        sql`${retirements.successorId} is distinct from ${successorId}`,
-        // The revocation that just went through is not its own rival.
-        successorId === null ? eq(retirements.kind, 'supersede') : undefined,
-      ),
-    )
-    .returning();
-  for (const { successorId: rival } of rivals) {
-    if (rival !== null) await turnDown(tx, rival, null);
-  }
-  await tx.execute(sql`update decisions set review_needed = true
-    where status not in ('superseded', 'revoked') and id in (
-      select from_id from decision_links where to_id = ${number} and kind = 'depends_on')`);
-}
-
-/** The text changed, so whoever approved the old decision has to look again. */
-export async function reopenRequest(tx: Db, successorId: number): Promise<void> {
-  const request = await retirementFor(tx, successorId);
-  if (!request) return;
-  let target = await lock(tx, request.decisionId);
-  while (target.status === 'superseded') {
-    const [next] = await tx
-      .select()
-      .from(retirements)
-      .where(and(eq(retirements.decisionId, target.id), eq(retirements.status, 'approved')));
-    if (!next?.successorId) break;
-    target = await lock(tx, next.successorId);
-  }
-  if (target.status !== 'in_force') {
-    // Nothing left to replace: the decision stands on its own.
-    await tx.delete(retirements).where(eq(retirements.id, request.id));
-    return;
-  }
-  await tx
-    .update(retirements)
-    .set({
-      decisionId: target.id,
-      status: 'pending',
-      resolvedBy: null,
-      resolvedReason: null,
-      resolvedAt: null,
-    })
-    .where(eq(retirements.id, request.id));
 }

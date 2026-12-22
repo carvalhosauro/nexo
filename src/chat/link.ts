@@ -52,6 +52,6 @@ export async function confirmLink(db: Db, token: string, person: Person): Promis
       .set({ chatUser: row.chatUser, chatSpace: row.chatSpace })
       .where(eq(people.id, person.id));
     const actor = { personId: person.id, role: person.role, via: 'web' as const };
-    await audit(tx, actor, 'link_chat', 'person', person.id);
+    await audit(tx, actor, 'link_chat', ['person', person.id]);
   });
 }

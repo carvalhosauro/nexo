@@ -3,10 +3,11 @@ import { asc, eq } from 'drizzle-orm';
 import type { ChatClient } from '../src/chat/client';
 import type { Db } from '../src/db/client';
 import { notifications, people } from '../src/db/schema';
+import { addBusinessDays } from '../src/decisions/notices';
 import { approve, contest } from '../src/decisions/respond';
 import { proposeRevocation, resolveRetirement, supersede } from '../src/decisions/retire';
 import { createDecision, reviseDecision, setApprovers } from '../src/decisions/write';
-import { addBusinessDays, sendDue } from '../src/jobs/notify';
+import { sendDue } from '../src/jobs/notify';
 import { testEnv } from './http-support';
 import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
 

@@ -3,8 +3,8 @@ import { audit } from '../audit';
 import type { Db } from '../db/client';
 import { decisionLinks, externalLinks } from '../db/schema';
 import { linkSchema, parse } from './draft';
+import { lock } from './records';
 import { type Actor, DomainError, type LinkKind } from './types';
-import { lock } from './write';
 
 export async function linkDecisions(
   db: Db,
@@ -30,7 +30,7 @@ export async function linkDecisions(
     // A conflict has no direction, so it is stored one way only.
     const [a, b] = kind === 'conflicts_with' && from > to ? [to, from] : [from, to];
     await tx.insert(decisionLinks).values({ fromId: a, toId: b, kind }).onConflictDoNothing();
-    await audit(tx, actor, 'link', 'decision', from, { to, kind });
+    await audit(tx, actor, 'link', ['decision', from], { to, kind });
   });
 }
 
@@ -50,7 +50,7 @@ export async function unlinkDecisions(
       .where(
         and(eq(decisionLinks.fromId, a), eq(decisionLinks.toId, b), eq(decisionLinks.kind, kind)),
       );
-    await audit(tx, actor, 'unlink', 'decision', from, { to, kind });
+    await audit(tx, actor, 'unlink', ['decision', from], { to, kind });
   });
 }
 
@@ -68,6 +68,6 @@ export async function addLink(
       .insert(externalLinks)
       .values({ decisionId: number, ...link })
       .onConflictDoNothing();
-    await audit(tx, actor, 'attach', 'decision', number, link);
+    await audit(tx, actor, 'attach', ['decision', number], link);
   });
 }

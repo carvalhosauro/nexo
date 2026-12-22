@@ -1,10 +1,19 @@
 import { strToU8, zipSync } from 'fflate';
 import { Hono, type Context as Http } from 'hono';
-import { REDACTABLE, redactRevision } from '../decisions/write';
+import type { Db } from '../db/client';
+import { REDACTABLE, redactRevision } from '../decisions/redact';
+import type { Actor } from '../decisions/types';
+import type { Deps } from '../deps';
 import { exportAll } from '../export';
-import type { Deps } from '../http/app';
 import type { Key } from '../i18n';
-import { assertAdmin, invitePeople, listPeople, setPersonActive, setPersonRole } from '../people';
+import {
+  assertAdmin,
+  invitePeople,
+  listPeople,
+  type Person,
+  setPersonActive,
+  setPersonRole,
+} from '../people';
 import {
   createAreas,
   createFeature,
@@ -14,7 +23,8 @@ import {
   renameFeature,
 } from '../taxonomy';
 import type { WebVars } from './auth';
-import { chosen, featureOptions, Text } from './form';
+import { featureOptions, Text } from './fields';
+import { chosen } from './form-values';
 import { document, Layout, type View } from './layout';
 import { Flash, Select } from './parts';
 
@@ -85,6 +95,68 @@ export function RedactForm(props: {
   );
 }
 
+const PersonMeta = ({ view: { t }, p }: { view: View; p: Person }) => (
+  <p class="meta">
+    <span>{p.email}</span>
+    {p.role === 'admin' && <span>{t('admin.isAdmin')}</span>}
+    {!p.active && <span>{t('admin.inactive')}</span>}
+  </p>
+);
+
+function PersonRow({ view, p }: { view: View; p: Person }) {
+  const { t } = view;
+  const admin = p.role === 'admin';
+  const name = p.name || p.email;
+  return (
+    <li class={`row person${p.active ? '' : ' off'}`}>
+      <div>
+        <strong>{p.name}</strong>
+        <PersonMeta view={view} p={p} />
+      </div>
+      <form method="post">
+        <input type="hidden" name="person" value={p.id} />
+        <button
+          type="submit"
+          class="second"
+          name="role"
+          data-confirm={admin ? t('admin.confirmDemote', { name }) : undefined}
+          value={admin ? 'member' : 'admin'}
+        >
+          {t(admin ? 'admin.makeMember' : 'admin.makeAdmin')}
+        </button>
+        <button
+          type="submit"
+          class="second"
+          name="active"
+          value={p.active ? '0' : '1'}
+          data-confirm={p.active ? t('admin.confirmDeactivate', { name }) : undefined}
+        >
+          {t(p.active ? 'admin.deactivate' : 'admin.activate')}
+        </button>
+      </form>
+    </li>
+  );
+}
+
+/** People in a pasted or uploaded list. Either column order works: the address has an @. */
+function readInvites(csv: string): { email: string; name: string }[] {
+  const isEmail = (cell: string) => cell.includes('@');
+  // The first line may be a heading.
+  const rows = parseCsv(csv).filter((row, i) => i > 0 || row.some(isEmail));
+  return rows.map((row) => {
+    const email = row.find(isEmail) ?? '';
+    return { email, name: row.find((cell) => cell !== email && cell) ?? email };
+  });
+}
+
+/** A role or a sign-in permission changed in the list. */
+async function changePerson(db: Db, actor: Actor, form: FormData): Promise<void> {
+  const id = chosen(String(form.get('person')), 'person');
+  const role = form.get('role');
+  if (role !== null) await setPersonRole(db, actor, id, role === 'admin' ? 'admin' : 'member');
+  if (form.has('active')) await setPersonActive(db, actor, id, form.get('active') === '1');
+}
+
 export function adminRoutes({ db }: Deps): Hono<WebVars> {
   const app = new Hono<WebVars>();
   app.use(async (c, next) => {
@@ -118,45 +190,7 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
           </form>
           <ul class="rows">
             {everyone.map((p) => (
-              <li class={`row person${p.active ? '' : ' off'}`}>
-                <div>
-                  <strong>{p.name}</strong>
-                  <p class="meta">
-                    <span>{p.email}</span>
-                    {p.role === 'admin' && <span>{t('admin.isAdmin')}</span>}
-                    {!p.active && <span>{t('admin.inactive')}</span>}
-                  </p>
-                </div>
-                <form method="post">
-                  <input type="hidden" name="person" value={p.id} />
-                  <button
-                    type="submit"
-                    class="second"
-                    name="role"
-                    data-confirm={
-                      p.role === 'admin'
-                        ? t('admin.confirmDemote', { name: p.name || p.email })
-                        : undefined
-                    }
-                    value={p.role === 'admin' ? 'member' : 'admin'}
-                  >
-                    {t(p.role === 'admin' ? 'admin.makeMember' : 'admin.makeAdmin')}
-                  </button>
-                  <button
-                    type="submit"
-                    class="second"
-                    name="active"
-                    value={p.active ? '0' : '1'}
-                    data-confirm={
-                      p.active
-                        ? t('admin.confirmDeactivate', { name: p.name || p.email })
-                        : undefined
-                    }
-                  >
-                    {t(p.active ? 'admin.deactivate' : 'admin.activate')}
-                  </button>
-                </form>
-              </li>
+              <PersonRow view={view} p={p} />
             ))}
           </ul>
         </Frame>,
@@ -167,23 +201,13 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
     const form = await c.req.formData();
     const actor = c.get('actor');
     if (form.has('person')) {
-      const id = chosen(String(form.get('person')), 'person');
-      if (form.has('role')) {
-        await setPersonRole(db, actor, id, form.get('role') === 'admin' ? 'admin' : 'member');
-      }
-      if (form.has('active')) await setPersonActive(db, actor, id, form.get('active') === '1');
+      await changePerson(db, actor, form);
       return back(c, 'people', 'done.saved');
     }
     const file = form.get('file');
     const pasted = String(form.get('csv') ?? '');
     const csv = file instanceof File && file.size > 0 ? await file.text() : pasted;
-    const rows = parseCsv(csv).filter((row, i) => i > 0 || row.some((cell) => cell.includes('@')));
-    // Either column order works: the address is the one with an @.
-    const invites = rows.map((row) => {
-      const email = row.find((cell) => cell.includes('@')) ?? '';
-      return { email, name: row.find((cell) => cell !== email && cell) ?? email };
-    });
-    await invitePeople(db, actor, invites);
+    await invitePeople(db, actor, readInvites(csv));
     return back(c, 'people', 'done.saved');
   });
 

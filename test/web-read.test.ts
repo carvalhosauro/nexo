@@ -326,7 +326,9 @@ test('searchable controls keep the native form and offer localized quick-create'
   expect(html).toContain('name="new_feature"');
   expect(html).toContain('data-create="Criar “{name}”"');
   expect(html).toContain('aria-controls="picker-list"');
-  const script = /src="(\/pickers.js\?v=[a-z0-9]+)"/.exec(html)?.[1];
-  expect(script).toBeDefined();
-  expect((await web.get(script ?? '')).status).toBe(200);
+  for (const name of ['panels.js', 'pickers.js']) {
+    const script = new RegExp(`src="(/${name}\\?v=[a-z0-9]+)"`).exec(html)?.[1];
+    expect(script).toBeDefined();
+    expect((await web.get(script ?? '')).status).toBe(200);
+  }
 });

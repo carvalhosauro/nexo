@@ -14,24 +14,66 @@ const Fact = ({ label, children }: { label: string } & Children) => (
 );
 
 /** Who can say why, when the reason is missing. */
-export function whoAnswers(d: DecisionView): string[] {
+function whoAnswers(d: DecisionView): string[] {
   const { decidedBy } = d.current;
   return decidedBy ? [decidedBy.name] : d.approvers.map((a) => a.person.name);
 }
 
 const Hidden = ({ view }: { view: View }) => <em>{view.t('decision.redacted')}</em>;
 
+/** A text of a version: as written, marked as hidden, or what to say when there is none. */
+function Written(
+  props: { view: View; r: RevisionView; field: 'before' | 'choice' | 'rationale' } & Children,
+) {
+  const { view, r, field, children } = props;
+  const text = r[field];
+  if (text) return <Prose>{text}</Prose>;
+  if (r.redactedFields.includes(field)) return <Hidden view={view} />;
+  return <>{children}</>;
+}
+
+const DecisionLink = ({ to }: { to: { number: number; title: string } }) => (
+  <a href={`/d/${to.number}`}>
+    D-{to.number} {to.title}
+  </a>
+);
+
+function RequestNotice({ view, r }: { view: View; r: DecisionView['requests'][number] }) {
+  const { t } = view;
+  if (!r.successor) {
+    const reason = r.reason ?? '';
+    return (
+      <p class="notice">{t('decision.requestRevoke', { name: r.requestedBy.name, reason })}</p>
+    );
+  }
+  return (
+    <p class="notice">
+      {t('decision.requestSupersede')} <a href={`/d/${r.successor}`}>D-{r.successor}</a>
+    </p>
+  );
+}
+
+function ReplacesNotice({ view, old }: { view: View; old: NonNullable<DecisionView['replaces']> }) {
+  const { t } = view;
+  return (
+    <p class="notice">
+      {t('decision.wantsToReplace')} <DecisionLink to={old} />
+      {old.status === 'pending' && ` · ${t('decision.waitingRelease')}`}
+      {old.status === 'rejected' &&
+        ` · ${t('decision.releaseRejected', { reason: old.reason ?? '' })}`}
+    </p>
+  );
+}
+
 function Notices({ view, d }: Props) {
   const { t } = view;
-  const contested = d.current.responses.filter((r) => r.kind === 'contest');
+  const contests =
+    d.status === 'contested' ? d.current.responses.filter((r) => r.kind === 'contest') : [];
   return (
     <>
       {d.replacedBy && (
         <p class="notice">
-          {t('decision.supersededBy')}{' '}
-          <a href={`/d/${d.replacedBy.number}`}>
-            D-{d.replacedBy.number} {d.replacedBy.title}
-          </a>
+          {t('decision.supersededBy')} <DecisionLink to={d.replacedBy} />
         </p>
       )}
       {d.revocation && (
@@ -42,34 +84,15 @@ function Notices({ view, d }: Props) {
           <strong>{t('decision.review')}</strong> {t('decision.reviewHint')}
         </p>
       )}
-      {d.status === 'contested' &&
-        contested.map((r) => (
-          <p class="notice warn">
-            {t('decision.contestedBy', { name: r.person.name, reason: r.reason ?? '' })}
-          </p>
-        ))}
-      {d.requests.map((r) => (
-        <p class="notice">
-          {r.successor ? (
-            <>
-              {t('decision.requestSupersede')} <a href={`/d/${r.successor}`}>D-{r.successor}</a>
-            </>
-          ) : (
-            t('decision.requestRevoke', { name: r.requestedBy.name, reason: r.reason ?? '' })
-          )}
+      {contests.map((r) => (
+        <p class="notice warn">
+          {t('decision.contestedBy', { name: r.person.name, reason: r.reason ?? '' })}
         </p>
       ))}
-      {d.replaces && d.status !== 'in_force' && (
-        <p class="notice">
-          {t('decision.wantsToReplace')}{' '}
-          <a href={`/d/${d.replaces.number}`}>
-            D-{d.replaces.number} {d.replaces.title}
-          </a>
-          {d.replaces.status === 'pending' && ` · ${t('decision.waitingRelease')}`}
-          {d.replaces.status === 'rejected' &&
-            ` · ${t('decision.releaseRejected', { reason: d.replaces.reason ?? '' })}`}
-        </p>
-      )}
+      {d.requests.map((r) => (
+        <RequestNotice view={view} r={r} />
+      ))}
+      {d.replaces && d.status !== 'in_force' && <ReplacesNotice view={view} old={d.replaces} />}
     </>
   );
 }
@@ -77,42 +100,32 @@ function Notices({ view, d }: Props) {
 /** What the decision says, in one version. */
 export function Substance({ view, d, r }: Props & { r: RevisionView }) {
   const { t } = view;
-  const hidden = (field: string) => r.redactedFields.includes(field);
-  const live = d.status === 'in_force' || d.status === 'superseded' || d.status === 'revoked';
+  const live = ['in_force', 'superseded', 'revoked'].includes(d.status);
+  const names = whoAnswers(d).join(', ');
   return (
     <>
       <div class="change">
-        {(r.before || hidden('before')) && (
+        {(r.before || r.redactedFields.includes('before')) && (
           <div class="was">
             <h2>{t('decision.before')}</h2>
-            {r.before ? <Prose>{r.before}</Prose> : <Hidden view={view} />}
+            <Written view={view} r={r} field="before" />
           </div>
         )}
         <div class="is">
           <h2>{t(live ? 'decision.now' : 'decision.proposal')}</h2>
-          {r.choice ? (
-            <Prose>{r.choice}</Prose>
-          ) : hidden('choice') ? (
-            <Hidden view={view} />
-          ) : (
+          <Written view={view} r={r} field="choice">
             <p>{t('decision.noChoice')}</p>
-          )}
+          </Written>
         </div>
       </div>
       <dl class="facts">
         <Fact label={t('decision.why')}>
-          {r.rationale ? (
-            <Prose>{r.rationale}</Prose>
-          ) : hidden('rationale') ? (
-            <Hidden view={view} />
-          ) : (
+          <Written view={view} r={r} field="rationale">
             <p class="pending">
               <strong>{t('decision.whyPending')}</strong>
-              {whoAnswers(d).length > 0 && (
-                <span> {t('decision.whoAnswers', { names: whoAnswers(d).join(', ') })}</span>
-              )}
+              {names && <span> {t('decision.whoAnswers', { names })}</span>}
             </p>
-          )}
+          </Written>
         </Fact>
         {r.options.map((o) => (
           <Fact label={t(o.discarded ? 'decision.discarded' : 'decision.considered')}>
@@ -136,46 +149,55 @@ export function Substance({ view, d, r }: Props & { r: RevisionView }) {
   );
 }
 
-function People({ view, d }: Props) {
+function Missing({ view, people }: { view: View; people: { name: string }[] }) {
+  if (!people.length) return null;
+  const names = people.map((p) => p.name).join(', ');
+  const key = people.length > 1 ? 'decision.missingSeveral' : 'decision.missing';
+  return <span class="missing">{view.t(key, { names })}</span>;
+}
+
+/** Who approved and who knows about it, with the answers still missing. */
+function Answers({ view, d }: Props) {
   const { t } = view;
-  const r = d.current;
-  const answered = r.responses.filter((x) => x.kind === 'approve');
-  const aware = d.participants.filter((p) => p.seenRevision !== null).map((p) => p.person.name);
-  const unaware = d.participants.filter((p) => p.seenRevision === null).map((p) => p.person.name);
-  const missing = d.pendingApprovers.map((p) => p.name);
-  const lack = (names: string[]) =>
-    names.length > 0 && (
-      <span class="missing">
-        {t(names.length > 1 ? 'decision.missingSeveral' : 'decision.missing', {
-          names: names.join(', '),
-        })}
-      </span>
-    );
+  const aware = d.participants.filter((p) => p.seenRevision !== null);
+  const unaware = d.participants.filter((p) => p.seenRevision === null);
   return (
-    <dl class="facts">
-      <Fact label={t('decision.decidedBy')}>
-        {r.decidedBy ? r.decidedBy.name : <span class="pending">{t('decision.pending')}</span>}
-        {r.decidedOn && <> · {calendar(view, r.decidedOn.date, r.decidedOn.precision)}</>}
-      </Fact>
+    <>
       {d.approvers.length > 0 && (
         <Fact label={t('decision.approved')}>
-          {answered.map((x) => (
-            <div>
-              {x.person.name}, {day(view, x.at)}
-              {x.person.id === d.recordedBy.id && (
-                <span class="soft"> ({t('decision.recordedAndApproved')})</span>
-              )}
-            </div>
-          ))}
-          {lack(missing)}
+          {d.current.responses
+            .filter((x) => x.kind === 'approve')
+            .map((x) => (
+              <div>
+                {x.person.name}, {day(view, x.at)}
+                {x.person.id === d.recordedBy.id && (
+                  <span class="soft"> ({t('decision.recordedAndApproved')})</span>
+                )}
+              </div>
+            ))}
+          <Missing view={view} people={d.pendingApprovers} />
         </Fact>
       )}
       {d.participants.length > 0 && (
         <Fact label={t('decision.aware')}>
-          <div>{aware.length ? aware.join(', ') : t('decision.noneYet')}</div>
-          {lack(unaware)}
+          <div>{aware.map((p) => p.person.name).join(', ') || t('decision.noneYet')}</div>
+          <Missing view={view} people={unaware.map((p) => p.person)} />
         </Fact>
       )}
+    </>
+  );
+}
+
+function People({ view, d }: Props) {
+  const { t } = view;
+  const { decidedBy, decidedOn } = d.current;
+  return (
+    <dl class="facts">
+      <Fact label={t('decision.decidedBy')}>
+        {decidedBy ? decidedBy.name : <span class="pending">{t('decision.pending')}</span>}
+        {decidedOn && <> · {calendar(view, decidedOn.date, decidedOn.precision)}</>}
+      </Fact>
+      <Answers view={view} d={d} />
       <Fact label={t('decision.recorded')}>
         {d.recordedBy.name}, {day(view, d.createdAt)}
         {d.recordedVia === 'agent' && <span class="soft"> ({t('decision.viaAgent')})</span>}
@@ -183,9 +205,7 @@ function People({ view, d }: Props) {
       {d.squad && <Fact label={t('decision.squad')}>{d.squad}</Fact>}
       {d.replaces?.status === 'approved' && (
         <Fact label={t('decision.replaces')}>
-          <a href={`/d/${d.replaces.number}`}>
-            D-{d.replaces.number} {d.replaces.title}
-          </a>
+          <DecisionLink to={d.replaces} />
         </Fact>
       )}
       {d.links.length > 0 && (
@@ -201,10 +221,7 @@ function People({ view, d }: Props) {
         <Fact label={t('decision.related')}>
           {d.related.map((x) => (
             <div>
-              {t(`decision.${x.kind}.${x.direction}`)}{' '}
-              <a href={`/d/${x.number}`}>
-                D-{x.number} {x.title}
-              </a>{' '}
+              {t(`decision.${x.kind}.${x.direction}`)} <DecisionLink to={x} />{' '}
               <StatusBadge view={view} status={x.status} />
             </div>
           ))}

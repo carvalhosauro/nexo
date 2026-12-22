@@ -1272,7 +1272,8 @@
       align-items: center;
     }
     .sidebar .brand {
-      margin: 1rem 1.25rem;
+      min-height: 2.75rem;
+      margin: 0.45rem 1.25rem;
       font-size: 1.3rem;
     }
     .sidebar .brand img {
@@ -1516,7 +1517,6 @@
     }
     .meta a,
     .alone,
-    .filter-panel .submit a,
     .tabs a {
       display: inline-flex;
       align-items: center;
@@ -1526,6 +1526,11 @@
     .facts dd a {
       display: inline-block;
       padding-block: 0.7rem;
+    }
+    .filter-panel .submit a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
     }
     .row-title:active {
       color: var(--link);

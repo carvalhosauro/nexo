@@ -2,28 +2,12 @@ import { sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
-import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { chatRoutes } from '../chat/routes';
-import type { Db } from '../db/client';
-import type { Embedder } from '../decisions/embed';
-import { DomainError, type ErrorCode } from '../decisions/types';
-import type { Env } from '../env';
+import { DomainError } from '../decisions/types';
+import type { Deps } from '../deps';
 import { webRoutes } from '../web/routes';
 import { apiRoutes } from './api';
-
-export type Deps = {
-  db: Db;
-  env: Env;
-  embedder: Embedder | null;
-  fetch?: typeof fetch;
-};
-
-export const STATUS: Record<ErrorCode, ContentfulStatusCode> = {
-  not_found: 404,
-  forbidden: 403,
-  stale: 409,
-  invalid: 422,
-};
+import { STATUS } from './status';
 
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
 

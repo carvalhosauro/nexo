@@ -2,7 +2,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-export type Credentials = { url: string; token: string };
+type Credentials = { url: string; token: string };
 export type Store = {
   read(): Promise<Credentials | null>;
   write(value: Credentials): Promise<void>;

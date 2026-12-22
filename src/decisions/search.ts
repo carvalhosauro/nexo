@@ -1,7 +1,7 @@
 import { type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import type { Embedder } from './embed';
-import { type DecisionSummary, summaries } from './read';
+import { type DecisionSummary, summaries } from './lists';
 import type { Status } from './types';
 
 export type SearchInput = {

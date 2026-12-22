@@ -24,14 +24,8 @@ export function authUrl(env: Env, state: string, nonce: string): string {
   return url.toString();
 }
 
-/** Trades the code for an identity, or null when Google or our rules refuse it. */
-export async function identify(
-  env: Env,
-  keys: KeySource,
-  code: string,
-  nonce: string,
-  fetchImpl: typeof fetch,
-): Promise<Identity | null> {
+/** Trades the code for Google's signed statement about the person. */
+async function tokenFor(env: Env, code: string, fetchImpl: typeof fetch): Promise<string | null> {
   const res = await fetchImpl('https://oauth2.googleapis.com/token', {
     method: 'POST',
     signal: AbortSignal.timeout(10_000),
@@ -45,7 +39,20 @@ export async function identify(
   });
   if (!res.ok) return null;
   const { id_token: token } = (await res.json()) as { id_token?: string };
-  const claims = await verifyGoogleJwt(token ?? '', env.google.clientId, GOOGLE_ISSUERS, keys);
+  return token ?? null;
+}
+
+/** Trades the code for an identity, or null when Google or our rules refuse it. */
+export async function identify(
+  env: Env,
+  keys: KeySource,
+  code: string,
+  nonce: string,
+  fetchImpl: typeof fetch,
+): Promise<Identity | null> {
+  const token = await tokenFor(env, code, fetchImpl);
+  if (!token) return null;
+  const claims = await verifyGoogleJwt(token, env.google.clientId, GOOGLE_ISSUERS, keys);
   if (claims?.nonce !== nonce || claims.email_verified !== true) return null;
   const email = String(claims.email).toLowerCase();
   const domain = email.split('@')[1] ?? '';

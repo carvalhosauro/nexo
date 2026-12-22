@@ -58,7 +58,7 @@ export const STATUSES: Status[] = [
 const versions = new Map<string, string>();
 /** The address changes with the content, so a new release never meets an old style or script. */
 export function asset(
-  name: 'styles.css' | 'app.js' | 'pickers.js' | 'icon.svg' | 'layers.svg',
+  name: 'styles.css' | 'app.js' | 'panels.js' | 'pickers.js' | 'icon.svg' | 'layers.svg',
 ): string {
   let version = versions.get(name);
   if (!version) {
@@ -87,139 +87,188 @@ export function LanguageButton({ view }: { view: View }) {
   );
 }
 
-function Workspace({ view, title }: { view: View; title: string }) {
-  const { t, person, path } = view;
-  if (!person) return null;
-  const admin = path.startsWith('/admin/');
-  const status = STATUSES.find((s) => path === '/' && s === view.status);
-  const navItem = (href: string, name: 'search' | 'queue' | 'new' | 'admin', active: boolean) => (
+type Signed = { view: View; person: Person };
+
+function NavItem(props: {
+  view: View;
+  href: string;
+  name: 'search' | 'queue' | 'new' | 'admin';
+  active: boolean;
+}) {
+  const { view, href, name, active } = props;
+  const { t, waiting } = view;
+  const search = name === 'search';
+  return (
     <a href={href} aria-current={active ? 'page' : undefined} class={`nav-${name}`}>
-      <Icon name={name === 'search' ? 'decisions' : name} />
-      <span class="long">{name === 'search' ? t('search.all') : t(`nav.${name}`)}</span>
+      <Icon name={search ? 'decisions' : name} />
+      <span class="long">{t(search ? 'search.all' : `nav.${name}`)}</span>
       <span class="short">{t(`nav.short.${name}`)}</span>
-      {name === 'queue' && view.waiting > 0 && <span class="count">{view.waiting}</span>}
+      {name === 'queue' && waiting > 0 && <span class="count">{waiting}</span>}
     </a>
   );
-  const section = admin ? t('nav.admin') : path === '/queue' ? t('nav.queue') : t('search.title');
-  const sub = status ? t(`status.${status}`) : path === '/' || title === section ? null : title;
+}
+
+const statusOf = ({ path, status }: View) => STATUSES.find((s) => path === '/' && s === status);
+
+/** Where the page belongs, for the trail at the top. */
+function placeOf({ path, t }: View): {
+  icon: 'admin' | 'queue' | 'decisions';
+  href: string;
+  name: string;
+} {
+  if (path.startsWith('/admin/')) {
+    return { icon: 'admin', href: '/admin/people', name: t('nav.admin') };
+  }
+  if (path === '/queue') return { icon: 'queue', href: '/queue', name: t('nav.queue') };
+  return { icon: 'decisions', href: '/', name: t('search.title') };
+}
+
+function Account({ view, person }: Signed) {
+  const { t } = view;
   return (
-    <>
-      <header class="sidebar">
-        <Brand view={view} />
-        <a
-          class="finder"
-          href="/#q"
-          aria-label={t('nav.search')}
-          aria-keyshortcuts="/ Control+k Meta+k"
-        >
-          <Icon name="search" />
-          {t('nav.search')}
-          <kbd>/</kbd>
-        </a>
-        <nav aria-label={t('nav.main')}>
-          <h2>{t('nav.workspace')}</h2>
-          {navItem(
-            '/',
-            'search',
-            !status && (path === '/' || path.startsWith('/d/') || path.startsWith('/f/')),
-          )}
-          {navItem('/queue', 'queue', path === '/queue')}
-          {navItem('/new', 'new', path === '/new')}
-          {person.role === 'admin' && navItem('/admin/people', 'admin', admin)}
-        </nav>
-        <nav class="views" aria-label={t('nav.views')}>
-          <h2>{t('nav.views')}</h2>
-          {STATUSES.map((s) => (
-            <a class={s} href={`/?status=${s}`} aria-current={status === s ? 'page' : undefined}>
-              <Icon name={s} />
-              {t(`status.${s}`)}
-            </a>
-          ))}
-        </nav>
-        <details class="account">
-          <summary aria-label={person.name || person.email}>
-            <span class="avatar" aria-hidden="true">
-              {Array.from(person.name)[0]?.toUpperCase()}
-            </span>
-            <span class="username">{person.name}</span>
-            <Icon name="down" />
-          </summary>
-          <div class="account-options">
-            <span>{person.email}</span>
-            <form method="post" action="/lang">
-              <LanguageButton view={view} />
-            </form>
-            <form method="post" action="/auth/logout">
-              <button type="submit">
-                <Icon name="logout" />
-                {t('nav.signOut')}
-              </button>
-            </form>
-          </div>
-        </details>
-      </header>
-      <div class="bar">
-        <div class="crumb">
-          <Icon name={admin ? 'admin' : path === '/queue' ? 'queue' : 'decisions'} />
-          <a href={admin ? '/admin/people' : path === '/queue' ? '/queue' : '/'}>{section}</a>
-          {sub && (
-            <>
-              <span aria-hidden="true">/</span>
-              <strong>{sub}</strong>
-            </>
-          )}
-        </div>
-        <button
-          type="button"
-          class="theme"
-          hidden
-          aria-label={t('nav.theme')}
-          data-tip={t('nav.theme')}
-          data-light={t('theme.light')}
-          data-dark={t('theme.dark')}
-        >
-          <Icon name="moon" />
-          <Icon name="sun" />
-        </button>
-        {path !== '/new' && (
-          <a class="button create" href="/new">
-            <Icon name="new" />
-            {t('nav.new')}
-          </a>
-        )}
-      </div>
-      <div role="status" aria-atomic="true" id="feedback">
-        <div class="toast" hidden>
-          <span />
-          <button type="button" data-undo>
-            {t('form.undo')}
+    <details class="account">
+      <summary aria-label={person.name || person.email}>
+        <span class="avatar" aria-hidden="true">
+          {Array.from(person.name)[0]?.toUpperCase()}
+        </span>
+        <span class="username">{person.name}</span>
+        <Icon name="down" />
+      </summary>
+      <div class="account-options">
+        <span>{person.email}</span>
+        <form method="post" action="/lang">
+          <LanguageButton view={view} />
+        </form>
+        <form method="post" action="/auth/logout">
+          <button type="submit">
+            <Icon name="logout" />
+            {t('nav.signOut')}
           </button>
-          <button type="button" data-dismiss aria-label={t('form.close')}>
-            <Icon name="close" />
-          </button>
-        </div>
+        </form>
       </div>
-      {person.role === 'admin' && (
-        <div
-          class="floating"
-          id="confirm"
-          popover="auto"
-          role="dialog"
-          aria-labelledby="question"
-          hidden
-        >
-          <p id="question" />
-          <div class="submit">
-            <button type="button" class="second">
-              {t('form.cancel')}
-            </button>
-            <button type="button" class="danger" />
-          </div>
-        </div>
-      )}
-    </>
+    </details>
   );
 }
+
+function Sidebar({ view, person }: Signed) {
+  const { t, path } = view;
+  const status = statusOf(view);
+  const browsing = path === '/' || path.startsWith('/d/') || path.startsWith('/f/');
+  return (
+    <header class="sidebar">
+      <Brand view={view} />
+      <a
+        class="finder"
+        href="/#q"
+        aria-label={t('nav.search')}
+        aria-keyshortcuts="/ Control+k Meta+k"
+      >
+        <Icon name="search" />
+        {t('nav.search')}
+        <kbd>/</kbd>
+      </a>
+      <nav aria-label={t('nav.main')}>
+        <h2>{t('nav.workspace')}</h2>
+        <NavItem view={view} href="/" name="search" active={browsing && !status} />
+        <NavItem view={view} href="/queue" name="queue" active={path === '/queue'} />
+        <NavItem view={view} href="/new" name="new" active={path === '/new'} />
+        {person.role === 'admin' && (
+          <NavItem
+            view={view}
+            href="/admin/people"
+            name="admin"
+            active={path.startsWith('/admin/')}
+          />
+        )}
+      </nav>
+      <nav class="views" aria-label={t('nav.views')}>
+        <h2>{t('nav.views')}</h2>
+        {STATUSES.map((s) => (
+          <a class={s} href={`/?status=${s}`} aria-current={status === s ? 'page' : undefined}>
+            <Icon name={s} />
+            {t(`status.${s}`)}
+          </a>
+        ))}
+      </nav>
+      <Account view={view} person={person} />
+    </header>
+  );
+}
+
+function TopBar({ view, title }: { view: View; title: string }) {
+  const { t, path } = view;
+  const status = statusOf(view);
+  const place = placeOf(view);
+  const page = path === '/' || title === place.name ? null : title;
+  const sub = status ? t(`status.${status}`) : page;
+  return (
+    <div class="bar">
+      <div class="crumb">
+        <Icon name={place.icon} />
+        <a href={place.href}>{place.name}</a>
+        {sub && (
+          <>
+            <span aria-hidden="true">/</span>
+            <strong>{sub}</strong>
+          </>
+        )}
+      </div>
+      <button
+        type="button"
+        class="theme"
+        hidden
+        aria-label={t('nav.theme')}
+        data-tip={t('nav.theme')}
+        data-light={t('theme.light')}
+        data-dark={t('theme.dark')}
+      >
+        <Icon name="moon" />
+        <Icon name="sun" />
+      </button>
+      {path !== '/new' && (
+        <a class="button create" href="/new">
+          <Icon name="new" />
+          {t('nav.new')}
+        </a>
+      )}
+    </div>
+  );
+}
+
+const Feedback = ({ view: { t } }: { view: View }) => (
+  <div role="status" aria-atomic="true" id="feedback">
+    <div class="toast" hidden>
+      <span />
+      <button type="button" data-undo>
+        {t('form.undo')}
+      </button>
+      <button type="button" data-dismiss aria-label={t('form.close')}>
+        <Icon name="close" />
+      </button>
+    </div>
+  </div>
+);
+
+const Confirmation = ({ view: { t } }: { view: View }) => (
+  <div class="floating" id="confirm" popover="auto" role="dialog" aria-labelledby="question" hidden>
+    <p id="question" />
+    <div class="submit">
+      <button type="button" class="second">
+        {t('form.cancel')}
+      </button>
+      <button type="button" class="danger" />
+    </div>
+  </div>
+);
+
+const Workspace = ({ view, person, title }: Signed & { title: string }) => (
+  <>
+    <Sidebar view={view} person={person} />
+    <TopBar view={view} title={title} />
+    <Feedback view={view} />
+    {person.role === 'admin' && <Confirmation view={view} />}
+  </>
+);
 
 export function Layout({
   view,
@@ -243,6 +292,7 @@ export function Layout({
         <link rel="stylesheet" href={asset('styles.css')} />
         <link rel="icon" href={asset('icon.svg')} type="image/svg+xml" />
         <script src={asset('app.js')} defer />
+        {person && <script src={asset('panels.js')} defer />}
         {person && <script src={asset('pickers.js')} defer />}
       </head>
       <body class={person ? 'workspace' : view.path === '/login' ? 'signin' : 'guest'}>
@@ -250,7 +300,7 @@ export function Layout({
           {t('nav.skip')}
         </a>
         {person ? (
-          <Workspace view={view} title={title} />
+          <Workspace view={view} person={person} title={title} />
         ) : (
           view.path !== '/login' && <Brand view={view} />
         )}

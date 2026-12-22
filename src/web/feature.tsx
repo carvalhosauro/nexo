@@ -1,4 +1,4 @@
-import type { TimelineEntry } from '../decisions/read';
+import type { TimelineEntry } from '../decisions/lists';
 import { Layout, type View } from './layout';
 import { calendar, StatusBadge } from './parts';
 

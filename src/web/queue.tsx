@@ -1,4 +1,4 @@
-import { type DecisionSummary, onlyRationale, type Queue } from '../decisions/read';
+import { type DecisionSummary, onlyRationale, type Queue } from '../decisions/lists';
 import type { Key } from '../i18n';
 import { Icon } from './icon';
 import { Layout, type View } from './layout';

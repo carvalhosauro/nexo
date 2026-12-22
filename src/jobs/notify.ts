@@ -1,177 +1,61 @@
-import { and, asc, eq, isNull, lt, lte, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, lt, lte, sql } from 'drizzle-orm';
 import { decisionCard } from '../chat/cards';
 import type { ChatClient } from '../chat/client';
 import type { Db } from '../db/client';
-import {
-  approvers,
-  decisions,
-  notifications,
-  participants,
-  people,
-  retirements,
-} from '../db/schema';
+import { notifications, people } from '../db/schema';
+import type { NoticeKind } from '../decisions/notices';
 import { type DecisionView, getDecision } from '../decisions/read';
 import type { Env } from '../env';
 
-export type NoticeKind = 'approve' | 'retire' | 'ack' | 'contested';
-export type Notice = {
-  personId: number;
-  kind: NoticeKind;
-  decisionId: number;
-  revisionId: number;
-  sendAfter?: Date;
-  /** Tells apart notices that would otherwise look the same. */
-  about?: string;
-};
-
-const DAY = 86_400_000;
-const REMINDERS = [2, 5];
 const RETRY_MINUTES = [1, 5, 30];
-const TIMEZONE = process.env.TIMEZONE || 'America/Sao_Paulo';
-
-/** Same time of day, n working days later. Holidays count as working days. */
-export function addBusinessDays(date: Date, n: number, timeZone: string): Date {
-  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone });
-  let at = date;
-  for (let left = n; left > 0; ) {
-    at = new Date(at.getTime() + DAY);
-    if (!['Sat', 'Sun'].includes(weekday.format(at))) left -= 1;
-  }
-  return at;
-}
-
-/** Runs inside the transaction of the change, so a notice exists only if the change does. */
-export async function enqueue(tx: Db, n: Notice): Promise<void> {
-  const { about = '0', ...row } = n;
-  const dedupeKey = [n.kind, n.revisionId, n.personId, about].join(':');
-  await tx
-    .insert(notifications)
-    .values({ ...row, dedupeKey })
-    .onConflictDoNothing();
-}
-
-async function askWithReminders(tx: Db, n: Notice): Promise<void> {
-  const now = new Date();
-  for (const days of [0, ...REMINDERS]) {
-    const about = `${n.about ?? ''}+${days}`;
-    await enqueue(tx, { ...n, about, sendAfter: addBusinessDays(now, days, TIMEZONE) });
-  }
-}
-
-/** Asks everyone whose answer this decision waits for. Safe to call after any change. */
-export async function ask(tx: Db, number: number): Promise<void> {
-  const [d] = await tx.select().from(decisions).where(eq(decisions.id, number));
-  const revisionId =
-    d?.proposedRevisionId ?? (d?.status === 'awaiting' ? d.currentRevisionId : null);
-  if (!revisionId) return;
-  const own = await tx.select().from(approvers).where(eq(approvers.decisionId, number));
-  for (const { personId } of own) {
-    await askWithReminders(tx, { personId, kind: 'approve', decisionId: number, revisionId });
-  }
-  const [request] = await tx
-    .select()
-    .from(retirements)
-    .where(and(eq(retirements.successorId, number), eq(retirements.status, 'pending')));
-  if (!request) return;
-  const old = await tx
-    .select()
-    .from(approvers)
-    .where(
-      and(
-        eq(approvers.decisionId, request.decisionId),
-        // Whoever approves both answers once, on the new decision.
-        own.length
-          ? notInArray(
-              approvers.personId,
-              own.map((a) => a.personId),
-            )
-          : undefined,
-      ),
-    );
-  for (const { personId } of old) {
-    await askWithReminders(tx, {
-      personId,
-      kind: 'retire',
-      decisionId: number,
-      revisionId,
-      about: String(request.id),
-    });
-  }
-}
-
-export async function askToRevoke(
-  tx: Db,
-  number: number,
-  revisionId: number,
-  retirementId: number,
-): Promise<void> {
-  const list = await tx.select().from(approvers).where(eq(approvers.decisionId, number));
-  for (const { personId } of list) {
-    await askWithReminders(tx, {
-      personId,
-      kind: 'retire',
-      decisionId: number,
-      revisionId,
-      about: String(retirementId),
-    });
-  }
-}
-
-/** Tells participants about a decision that now applies. */
-export async function tellParticipants(tx: Db, number: number): Promise<void> {
-  const [d] = await tx.select().from(decisions).where(eq(decisions.id, number));
-  if (d?.status !== 'in_force' || !d.currentRevisionId) return;
-  const list = await tx.select().from(participants).where(eq(participants.decisionId, number));
-  for (const { personId } of list) {
-    const revisionId = d.currentRevisionId;
-    await enqueue(tx, { personId, kind: 'ack', decisionId: number, revisionId });
-  }
-}
-
-/** Tells whoever recorded a decision that it was contested. */
-export async function tellRecorder(tx: Db, number: number, revisionId: number, by: number | null) {
-  const [d] = await tx.select().from(decisions).where(eq(decisions.id, number));
-  if (!d || d.recordedBy === by) return;
-  await enqueue(tx, {
-    personId: d.recordedBy,
-    kind: 'contested',
-    decisionId: number,
-    revisionId,
-  });
-}
 
 type Row = typeof notifications.$inferSelect;
 
-/** Whether the person still owes this answer. */
-function stillWaiting(n: Row, d: DecisionView): boolean {
-  const mine = (list: { person: { id: number } }[]) => list.some((x) => x.person.id === n.personId);
-  switch (n.kind) {
-    case 'approve': {
-      const waiting = d.proposed ?? (d.status === 'awaiting' ? d.current : null);
-      return (
-        waiting?.id === n.revisionId &&
-        mine(d.approvers) &&
-        !mine(waiting.responses.filter((r) => r.kind === 'approve'))
-      );
-    }
-    case 'retire': {
-      const id = Number(n.dedupeKey.split(':')[3]?.split('+')[0]);
-      return (
-        (d.replaces?.retirementId === id &&
-          d.replaces.status === 'pending' &&
-          d.status === 'awaiting' &&
-          d.current.id === n.revisionId) ||
-        d.requests.some((r) => r.retirementId === id && r.kind === 'revoke')
-      );
-    }
-    case 'ack':
-      return (
-        d.status === 'in_force' &&
-        d.participants.some((p) => p.person.id === n.personId && p.seenRevision === null)
-      );
-    case 'contested':
-      return true;
-  }
+const isAbout = (n: Row, list: { person: { id: number } }[]) =>
+  list.some((x) => x.person.id === n.personId);
+
+function owesApproval(n: Row, d: DecisionView): boolean {
+  const waiting = d.proposed ?? (d.status === 'awaiting' ? d.current : null);
+  if (waiting?.id !== n.revisionId || !isAbout(n, d.approvers)) return false;
+  return !isAbout(
+    n,
+    waiting.responses.filter((r) => r.kind === 'approve'),
+  );
+}
+
+function owesRelease(n: Row, d: DecisionView): boolean {
+  const id = Number(n.dedupeKey.split(':')[3]?.split('+')[0]);
+  if (d.requests.some((r) => r.retirementId === id && r.kind === 'revoke')) return true;
+  const asked = d.replaces?.retirementId === id && d.replaces.status === 'pending';
+  return asked && d.status === 'awaiting' && d.current.id === n.revisionId;
+}
+
+const owesReading = (n: Row, d: DecisionView) =>
+  d.status === 'in_force' &&
+  isAbout(
+    n,
+    d.participants.filter((p) => p.seenRevision === null),
+  );
+
+/** Whether the person still owes the answer a notice asks for. */
+const STILL_WAITING: Record<NoticeKind, (n: Row, d: DecisionView) => boolean> = {
+  approve: owesApproval,
+  retire: owesRelease,
+  ack: owesReading,
+  contested: () => true,
+};
+
+/** What to send for this notice, or null when it no longer applies. */
+async function messageFor(tx: Db, n: Row, env: Env) {
+  const [person] = await tx.select().from(people).where(eq(people.id, n.personId));
+  if (!person?.active || !person.chatSpace) return null;
+  const d = await getDecision(tx, n.decisionId);
+  if (!STILL_WAITING[n.kind](n, d)) return null;
+  const reminder = /\+[1-9]\d*$/.test(n.dedupeKey);
+  return {
+    space: person.chatSpace,
+    card: decisionCard({ kind: n.kind, d, person, env, reminder }),
+  };
 }
 
 /** Handles one notice that is due. Null when there is none. */
@@ -199,17 +83,13 @@ async function sendNext(
     if (!n) return null;
     const mark = (set: Partial<Row>) =>
       tx.update(notifications).set(set).where(eq(notifications.id, n.id));
-    const [person] = await tx.select().from(people).where(eq(people.id, n.personId));
-    const space = person?.active ? person.chatSpace : null;
-    const d = chat && space ? await getDecision(tx, n.decisionId) : null;
-    if (!chat || !space || !d || !person || !stillWaiting(n, d)) {
+    const message = chat && (await messageFor(tx, n, env));
+    if (!message) {
       await mark({ sentAt: now, lastError: 'not applicable' });
       return false;
     }
-    const reminder = /\+[1-9]\d*$/.test(n.dedupeKey);
     try {
-      const card = decisionCard({ kind: n.kind, d, person, env, reminder });
-      await chat.send(space, card, `decision-notice-${n.id}`);
+      await chat.send(message.space, message.card, `decision-notice-${n.id}`);
       await mark({ sentAt: now, lastError: null });
       return true;
     } catch (error) {

@@ -1,49 +1,10 @@
 import type { DecisionView } from '../decisions/read';
-import type { Person } from '../people';
 import type { Context } from '../taxonomy';
+import type { abilities } from './abilities';
 import { Substance } from './decision';
-import { featureOptions, LinkRows, PeopleBoxes, Text } from './form';
+import { featureOptions, LinkRows, PeopleBoxes, Text } from './fields';
 import type { View } from './layout';
 import { Pop, Select } from './parts';
-
-/** What this person can do here. The rules check again on every write. */
-export function abilities(d: DecisionView, person: Person, old: DecisionView | null) {
-  const mine = (list: { person: { id: number } }[]) => list.some((x) => x.person.id === person.id);
-  const admin = person.role === 'admin';
-  const approver = mine(d.approvers);
-  const recorder = d.recordedBy.id === person.id;
-  const waiting = d.proposed ?? (d.status === 'awaiting' ? d.current : null);
-  const ended = d.status === 'superseded' || d.status === 'revoked';
-  const answered = d.history.some((r) => r.responses.some((x) => x.kind !== 'ack'));
-  const { current } = d;
-  const toAnswer =
-    waiting && approver && !mine(waiting.responses.filter((r) => r.kind === 'approve')) && waiting;
-  const oldApprover = old !== null && mine(old.approvers);
-  return {
-    toAnswer: toAnswer || null,
-    acknowledge:
-      !ended && d.participants.some((p) => p.person.id === person.id && p.seenRevision === null),
-    edit: ['open', 'awaiting', 'contested'].includes(d.status) && (admin || approver || recorder),
-    approvers: !ended && (admin || (recorder && !answered)),
-    rationale:
-      current.choice !== null &&
-      current.rationale === null &&
-      !current.redactedFields.includes('rationale') &&
-      !d.proposed &&
-      ['awaiting', 'in_force'].includes(d.status),
-    replace: d.status === 'in_force',
-    organize: !ended,
-    /** Release the old decision so this one can take its place. */
-    release:
-      d.replaces?.status === 'pending' &&
-      d.status === 'awaiting' &&
-      !toAnswer &&
-      (oldApprover || admin)
-        ? { override: !oldApprover }
-        : null,
-    revocation: approver || admin ? { override: !approver } : null,
-  };
-}
 
 type Can = ReturnType<typeof abilities>;
 
