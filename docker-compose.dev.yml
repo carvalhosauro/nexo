@@ -5,6 +5,8 @@ services:
       POSTGRES_USER: decisions
       POSTGRES_PASSWORD: decisions
       POSTGRES_DB: decisions
+    # Development data only: not waiting for the disk makes the tests about four times faster.
+    command: postgres -c fsync=off -c full_page_writes=off -c synchronous_commit=off
     ports: ["127.0.0.1:5439:5432"]
     # TCP on purpose: the init phase only listens on the socket.
     healthcheck:
