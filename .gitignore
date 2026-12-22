@@ -1,0 +1,9 @@
+node_modules/
+dist/
+!plugin/dist/
+.env
+.models/
+.superpowers/
+.code-review-graph/
+.claude/
+*.log
