@@ -1,16 +1,9 @@
-import type { FeatureCoverage } from '../decisions/coverage';
+import { type FeatureCoverage, newest } from '../decisions/coverage';
 import { Icon } from './icon';
 import { Layout, type View } from './layout';
 import { HealthBadge, LastDecision, SetupArea } from './parts';
 
 type Props = { view: View; features: FeatureCoverage[]; now: Date };
-
-/** The newest of the last decisions, since dates in this form sort as text. */
-const newest = (features: FeatureCoverage[]) =>
-  features.reduce<string | null>(
-    (last, f) => (f.lastDecision && f.lastDecision > (last ?? '') ? f.lastDecision : last),
-    null,
-  );
 
 function FeatureRow({
   view,

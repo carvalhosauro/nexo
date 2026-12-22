@@ -132,3 +132,60 @@ export function chainOf(entries: TimelineEntry[], number: number): TimelineEntry
   }
   return entries.filter((e) => chain.has(e.number));
 }
+
+export type ProductEntry = TimelineEntry & {
+  /** A revocation shows on the day it happened, apart from the decision it ended. */
+  event: 'decision' | 'revocation';
+};
+
+type Event = { date: string; number: number; event: ProductEntry['event'] };
+
+const CURSOR = /^(\d{4}-\d{2}-\d{2})_(\d{1,9})_(decision|revocation)$/;
+
+/** Dates compare as text, so an impossible one in the address cannot fail the query. */
+function olderThan(after = ''): SQL {
+  const [, date, number, event] = CURSOR.exec(after) ?? [];
+  if (!date) return sql`true`;
+  return sql`(date, number, event) < (${date}::text, ${number}::int, ${event}::text)`;
+}
+
+function asEvent(entry: TimelineEntry, { date, event }: Event): ProductEntry {
+  if (event === 'decision') return { ...entry, event, revokedWhy: null };
+  const plain = { precision: 'day', dateIsRecorded: false, until: null, replaces: null } as const;
+  return { ...entry, ...plain, date, event };
+}
+
+/** What happened across the product, newest first, one page at a time. */
+export async function productTimeline(
+  db: Db,
+  input: { timeZone: string; areaId?: number; featureId?: number; after?: string; limit?: number },
+): Promise<{ entries: ProductEntry[]; next: string | null }> {
+  const { timeZone, areaId, featureId, after, limit = 50 } = input;
+  const events = await db.execute<Event>(sql`
+    with found as (
+      select d.id, d.status, ${dayIn(sql`d.ended_at`, timeZone)} as ended,
+        coalesce(v.decided_on::text, ${dayIn(sql`d.created_at`, timeZone)}) as decided
+      from decisions d join revisions v on v.id = d.current_revision_id
+      join features f on f.id = d.feature_id
+      where ${areaId ? sql`f.area_id = ${areaId}` : sql`true`}
+        and ${featureId ? sql`f.id = ${featureId}` : sql`true`}
+    ), events as (
+      select decided collate "C" as date, id as number, 'decision' as event from found
+      union all
+      select ended, id, 'revocation' from found where status = 'revoked' and ended is not null
+    )
+    select * from events where ${olderThan(after)}
+    order by date desc, number desc, event desc limit ${limit + 1}`);
+  const page = events.slice(0, limit);
+  const numbers = page.map((e) => e.number);
+  const found = await loadEntries(db, timeZone, inArray(decisions.id, numbers));
+  const byNumber = new Map(found.map((e) => [e.number, e]));
+  const last = page.at(-1);
+  return {
+    entries: page.flatMap((event) => {
+      const entry = byNumber.get(event.number);
+      return entry ? [asEvent(entry, event)] : [];
+    }),
+    next: events.length > limit && last ? `${last.date}_${last.number}_${last.event}` : null,
+  };
+}

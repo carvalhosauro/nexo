@@ -110,3 +110,38 @@ test('how long ago is told in the unit people would use', () => {
   expect(ago(pt, '2024-05-01', now)).toBe('há 2 anos');
   expect(ago(view('en'), '2026-04-21', now)).toBe('8 months ago');
 });
+
+test('the timeline groups by month and offers older ones', async () => {
+  const f = await makeFeature(db, { name: 'Pagamento', area: 'Caixa' });
+  await inForce(f.id, { decidedOn: { date: '2026-03-12', precision: 'day' } });
+  await inForce(f.id, { title: 'Sem data', decidedOn: null });
+  for (let i = 0; i < 50; i++)
+    await createDecision(
+      db,
+      actorOf(ana),
+      draft({ featureId: f.id, decidedOn: { date: '2025-02-03', precision: 'day' } }),
+    );
+  const filter = `area=${f.areaId}&feature=${f.id}`;
+  const first = main(await html(member, `/timeline?${filter}`));
+  expect(first).toContain('março de 2026');
+  expect(first).toContain('data do registro');
+  expect(first).toContain('Última decisão');
+  expect(first.match(/<li/g)).toHaveLength(50);
+  const older = /href="(\/timeline\?[^"]*after=[^"]*)"[^>]*>\s*Mais antigas/.exec(first)?.[1] ?? '';
+  expect(older).toContain(`area=${f.areaId}`);
+  expect(older).toContain(`feature=${f.id}`);
+  const rest = main(await html(member, older.replaceAll('&amp;', '&')));
+  expect(rest.match(/<li/g)).toHaveLength(2);
+  expect(rest).not.toContain('Mais antigas');
+});
+
+test('the timeline has a menu item, shows the feature and says when nothing matches', async () => {
+  const f = await makeFeature(db, { name: 'Troco', area: 'Caixa 2' });
+  const nothing = await html(member, `/timeline?feature=${f.id}`);
+  expect(nothing).toMatch(/href="\/timeline" aria-current="page"/);
+  expect(main(nothing)).toContain('Nenhuma decisão com esses filtros.');
+  await inForce(f.id);
+  expect(main(await html(member, '/timeline'))).toContain(`href="/f/${f.id}"`);
+  // Without a filter there is no single "last decision" to tell.
+  expect(main(await html(member, '/timeline'))).not.toContain('Última decisão');
+});

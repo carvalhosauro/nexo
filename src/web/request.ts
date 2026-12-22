@@ -6,7 +6,10 @@ import type { WebVars } from './auth';
 
 export type C = Http<WebVars>;
 
-export const id = z.coerce.number().int().positive().max(2_147_483_647);
+const id = z.coerce.number().int().positive().max(2_147_483_647);
+
+/** A filter in the address: anything but a number counts as no filter. */
+export const optionalId = id.optional().catch(undefined);
 
 /** An address with anything but a number leads nowhere. */
 export function pathId(value: string | undefined): number {

@@ -90,6 +90,7 @@ export function LanguageButton({ view }: { view: View }) {
 const NAV_ICONS = {
   search: 'decisions',
   features: 'feature',
+  timeline: 'history',
   queue: 'queue',
   new: 'new',
   admin: 'admin',
@@ -121,7 +122,7 @@ const inFeatures = (path: string) => path.startsWith('/features') || path.starts
 
 /** Where the page belongs, for the trail at the top. */
 function placeOf({ path, t }: View): {
-  icon: 'admin' | 'queue' | 'decisions' | 'feature';
+  icon: 'admin' | 'queue' | 'decisions' | 'feature' | 'history';
   href: string;
   name: string;
 } {
@@ -129,6 +130,7 @@ function placeOf({ path, t }: View): {
     return { icon: 'admin', href: '/admin/people', name: t('nav.admin') };
   }
   if (path === '/queue') return { icon: 'queue', href: '/queue', name: t('nav.queue') };
+  if (path === '/timeline') return { icon: 'history', href: path, name: t('nav.timeline') };
   if (inFeatures(path)) return { icon: 'feature', href: '/features', name: t('nav.features') };
   return { icon: 'decisions', href: '/', name: t('search.title') };
 }
@@ -181,6 +183,7 @@ function Sidebar({ view, person }: Signed) {
         <h2>{t('nav.workspace')}</h2>
         <NavItem view={view} href="/" name="search" active={browsing && !status} />
         <NavItem view={view} href="/features" name="features" active={inFeatures(path)} />
+        <NavItem view={view} href="/timeline" name="timeline" active={path === '/timeline'} />
         <NavItem view={view} href="/queue" name="queue" active={path === '/queue'} />
         <NavItem view={view} href="/new" name="new" active={path === '/new'} />
         {person.role === 'admin' && (

@@ -29,10 +29,8 @@ import { formRoutes } from './form-routes';
 import { document, Layout, makeView, STATUSES } from './layout';
 import { overviewRoutes } from './overview';
 import { QueuePage } from './queue';
-import { field, form, id } from './request';
+import { field, form, optionalId } from './request';
 import { SearchPage } from './search';
-
-const optionalId = id.optional().catch(undefined);
 
 const filterSchema = z.object({
   q: z.string().max(500).catch(''),

@@ -169,3 +169,10 @@ export async function coverage(db: Db, now: Date, timeZone: string): Promise<Fea
     };
   });
 }
+
+/** The most recent last decision among these features. The dates sort as text. */
+export const newest = (features: FeatureCoverage[]): string | null =>
+  features
+    .flatMap((f) => f.lastDecision ?? [])
+    .sort()
+    .at(-1) ?? null;

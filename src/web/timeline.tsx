@@ -1,4 +1,5 @@
 import { chainOf, type TimelineEntry } from '../decisions/timeline';
+import { Icon } from './icon';
 import type { View } from './layout';
 import { calendar, StatusBadge } from './parts';
 
@@ -48,7 +49,8 @@ function Reason({ view, entry: e }: Row) {
   );
 }
 
-function Entry({ view, entry: e, current }: Row & { current: boolean }) {
+function Entry(props: Row & { current: boolean; place: boolean }) {
+  const { view, entry: e, current, place } = props;
   const { t } = view;
   return (
     <li class={e.until ? 'past' : ''} aria-current={current ? 'true' : undefined}>
@@ -61,6 +63,14 @@ function Entry({ view, entry: e, current }: Row & { current: boolean }) {
           </a>
           <StatusBadge view={view} status={e.status} />
         </div>
+        {place && (
+          <p class="meta">
+            <a class="feature-link" href={`/f/${e.featureId}`}>
+              <Icon name="feature" />
+              {e.area} › {e.feature}
+            </a>
+          </p>
+        )}
         {e.choice && <p class="row-choice">{e.choice}</p>}
         {e.replaces && <Swap label={t('feature.replaces')} to={e.replaces} />}
         {e.replaces && <Reason view={view} entry={e} />}
@@ -71,10 +81,13 @@ function Entry({ view, entry: e, current }: Row & { current: boolean }) {
   );
 }
 
-export const Timeline = (p: { view: View; entries: TimelineEntry[]; current?: number }) => (
+type Entries = { view: View; entries: TimelineEntry[] };
+
+/** With `place`, each entry says which feature it belongs to. */
+export const Timeline = (p: Entries & { current?: number; place?: boolean }) => (
   <ol class="timeline">
     {p.entries.map((e) => (
-      <Entry view={p.view} entry={e} current={e.number === p.current} />
+      <Entry view={p.view} entry={e} current={e.number === p.current} place={p.place ?? false} />
     ))}
   </ol>
 );

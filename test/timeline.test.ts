@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from 'bun:test';
+import { dayOf } from '../src/dates';
 import type { Db } from '../src/db/client';
 import type { DraftInput } from '../src/decisions/draft';
 import { redactRevision } from '../src/decisions/redact';
@@ -8,6 +9,7 @@ import {
   chainOf,
   decisionStory,
   featureTimeline,
+  productTimeline,
   type TimelineEntry,
 } from '../src/decisions/timeline';
 import { createDecision } from '../src/decisions/write';
@@ -102,4 +104,68 @@ test('the story follows a replacement that moved to another feature', async () =
     (await decisionStory(db, featureId, n, TZ)).map((e) => e.number);
   expect(await numbers(y.id, c.number)).toEqual([a.number, b.number, c.number]);
   expect(await numbers(x.id, other.number)).toEqual([a.number, other.number]);
+});
+
+const on = (date: string): Over => ({ decidedOn: { date, precision: 'day' } });
+const line = (input: Partial<Parameters<typeof productTimeline>[1]>) =>
+  productTimeline(db, { timeZone: TZ, ...input });
+
+test('newest first by the date it was decided, not recorded', async () => {
+  const f = await makeFeature(db);
+  const recent = await inForce(f.id, on('2026-03-12'));
+  const old = await inForce(f.id, on('2024-05-01'));
+  const { entries, next } = await line({ featureId: f.id });
+  expect(entries.map((e) => e.number)).toEqual([recent.number, old.number]);
+  expect(entries[0]).toMatchObject({ event: 'decision', feature: f.name, date: '2026-03-12' });
+  expect(next).toBeNull();
+});
+
+test('a revocation is an event of its own on the day it happened', async () => {
+  const f = await makeFeature(db);
+  const d = await inForce(f.id, on('2024-05-01'));
+  const later = await inForce(f.id, on('2026-03-12'));
+  const { retirementId } = await proposeRevocation(db, actorOf(ana), d.number, 'Saiu do ar');
+  await resolveRetirement(db, actorOf(ana), retirementId, 'approve');
+  const { entries } = await line({ featureId: f.id });
+  expect(entries.map((e) => [e.number, e.event])).toEqual([
+    [d.number, 'revocation'],
+    [later.number, 'decision'],
+    [d.number, 'decision'],
+  ]);
+  expect(entries[0]).toMatchObject({
+    date: dayOf(new Date(), TZ),
+    precision: 'day',
+    dateIsRecorded: false,
+    revokedWhy: 'Saiu do ar',
+  });
+});
+
+test('pages neither lose nor repeat decisions made on the same day', async () => {
+  const f = await makeFeature(db);
+  const all: number[] = [];
+  for (let i = 0; i < 7; i++) all.push((await record(f.id, on('2026-03-12'))).number);
+  const seen: number[] = [];
+  let after: string | undefined;
+  let pages = 0;
+  do {
+    const page = await line({ featureId: f.id, limit: 3, ...(after ? { after } : {}) });
+    seen.push(...page.entries.map((e) => e.number));
+    after = page.next ?? undefined;
+    pages += 1;
+  } while (after && pages < 9);
+  expect(pages).toBe(3);
+  expect(seen).toEqual(all.reverse());
+});
+
+test('area and feature narrow it, and a broken cursor starts from the top', async () => {
+  const [x, y] = [await makeFeature(db), await makeFeature(db)];
+  const a = await record(x.id);
+  const b = await record(y.id);
+  const numbers = async (input: Parameters<typeof line>[0]) =>
+    (await line(input)).entries.map((e) => e.number);
+  expect(await numbers({ areaId: x.areaId })).toEqual([a.number]);
+  expect(await numbers({ featureId: y.id })).toEqual([b.number]);
+  expect(await numbers({ areaId: x.areaId, featureId: y.id })).toEqual([]);
+  for (const after of ['2026-13-45_1_decision', "'; drop table decisions", '2026-01-01_x_decision'])
+    expect(await numbers({ featureId: x.id, after })).toEqual([a.number]);
 });
