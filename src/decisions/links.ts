@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
-import { decisionLinks } from '../db/schema';
-import { type Actor, DomainError } from './types';
+import { decisionLinks, externalLinks } from '../db/schema';
+import { linkSchema, parse } from './draft';
+import { type Actor, DomainError, type LinkKind } from './types';
 import { lock } from './write';
 
 export async function linkDecisions(
@@ -30,5 +31,23 @@ export async function linkDecisions(
     const [a, b] = kind === 'conflicts_with' && from > to ? [to, from] : [from, to];
     await tx.insert(decisionLinks).values({ fromId: a, toId: b, kind }).onConflictDoNothing();
     await audit(tx, actor, 'link', 'decision', from, { to, kind });
+  });
+}
+
+/** Attaches a pull request, card or document. */
+export async function addLink(
+  db: Db,
+  actor: Actor,
+  number: number,
+  raw: { kind: LinkKind; url: string },
+): Promise<void> {
+  const link = parse(linkSchema, raw);
+  await db.transaction(async (tx) => {
+    await lock(tx, number);
+    await tx
+      .insert(externalLinks)
+      .values({ decisionId: number, ...link })
+      .onConflictDoNothing();
+    await audit(tx, actor, 'attach', 'decision', number, link);
   });
 }
