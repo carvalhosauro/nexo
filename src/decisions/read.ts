@@ -114,6 +114,8 @@ export type DecisionSummary = {
   feature: string;
   featureId: number;
   pendingApprovers: string[];
+  /** The decision to follow today: itself, or the last one that replaced it. */
+  currentNumber: number;
 };
 
 export type TimelineEntry = {
@@ -345,6 +347,15 @@ export async function summaries(db: Db, numbers: number[]): Promise<DecisionSumm
         where a.decision_id = ${decisions.id} and not exists (
           select 1 from responses r where r.revision_id = ${decisions.currentRevisionId}
             and r.person_id = a.person_id and r.kind = 'approve')), '[]') else '[]' end`,
+      currentNumber: sql<number>`(
+        with recursive chain(id, depth) as (
+          select ${decisions.id}, 0
+          union all
+          select t.successor_id, chain.depth + 1
+          from chain join decisions o on o.id = chain.id and o.status = 'superseded'
+          join retirements t on t.decision_id = chain.id and t.status = 'approved'
+            and t.successor_id is not null
+        ) select id from chain order by depth desc limit 1)`,
     })
     .from(decisions)
     .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
