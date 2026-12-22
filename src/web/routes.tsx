@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod';
 import { readSession } from '../auth/sessions';
+import { confirmLink, readLink } from '../chat/link';
 import type { Db } from '../db/client';
 import { people } from '../db/schema';
 import { linkDecisions, unlinkDecisions } from '../decisions/links';
@@ -399,6 +400,29 @@ export function webRoutes(deps: Deps): Hono {
       .where(eq(people.id, c.get('person').id));
     const back = URL.parse(c.req.header('referer') ?? '');
     return c.redirect(back?.origin === origin ? back.pathname + back.search : '/');
+  });
+
+  web.get('/chat/link', async (c) => {
+    const token = c.req.query('token') ?? '';
+    const { email } = await readLink(db, token);
+    const view = c.get('view');
+    const { t } = view;
+    return c.html(
+      document(
+        <Layout view={view} title={t('chat.confirmTitle')}>
+          <h1>{t('chat.confirmTitle')}</h1>
+          <p>{t('chat.confirm', { email: email ?? '' })}</p>
+          <form method="post" action="/chat/link">
+            <input type="hidden" name="token" value={token} />
+            <button type="submit">{t('device.connect')}</button>
+          </form>
+        </Layout>,
+      ),
+    );
+  });
+  web.post('/chat/link', async (c) => {
+    await confirmLink(db, field(await form(c), 'token'), c.get('person'));
+    return c.redirect('/queue?done=done.chat');
   });
 
   web.route('/admin', adminRoutes(deps));

@@ -21,6 +21,14 @@ CREATE TABLE "audit_log" (
 	"at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "chat_links" (
+	"token_hash" text PRIMARY KEY NOT NULL,
+	"chat_user" text NOT NULL,
+	"chat_space" text NOT NULL,
+	"email" text,
+	"expires_at" timestamp with time zone NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE "decision_links" (
 	"from_id" integer NOT NULL,
 	"to_id" integer NOT NULL,

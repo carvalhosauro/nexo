@@ -1,7 +1,7 @@
 import type { DecisionSummary, Queue } from '../decisions/read';
 import type { Key } from '../i18n';
 import { Layout, type View } from './layout';
-import { DecisionCard } from './parts';
+import { DecisionCard, Flash } from './parts';
 
 export function QueuePage({ view, queue }: { view: View; queue: Queue }) {
   const { t } = view;
@@ -28,6 +28,7 @@ export function QueuePage({ view, queue }: { view: View; queue: Queue }) {
   return (
     <Layout view={view} title={t('nav.queue')}>
       <h1>{t('nav.queue')}</h1>
+      <Flash view={view} />
       {section('queue.approve', plain(queue.approve))}
       {section('queue.release', release)}
       {section('queue.rationale', plain(queue.rationale))}

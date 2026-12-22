@@ -216,6 +216,15 @@ export const notifications = pgTable('notifications', {
   lastError: text('last_error'),
 });
 
+/** A Google Chat account waiting for its owner to confirm it on the web. */
+export const chatLinks = pgTable('chat_links', {
+  tokenHash: text('token_hash').primaryKey(),
+  chatUser: text('chat_user').notNull(),
+  chatSpace: text('chat_space').notNull(),
+  email: text('email'),
+  expiresAt: at('expires_at').notNull(),
+});
+
 export const idempotencyKeys = pgTable(
   'idempotency_keys',
   {

@@ -2,6 +2,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
 import { decisions, participants, responses, retirements } from '../db/schema';
+import { tellParticipants, tellRecorder } from '../jobs/notify';
 import { parse, reasonSchema } from './draft';
 import { retire, retirementFor } from './retire';
 import { type Actor, DomainError, type Status } from './types';
@@ -50,6 +51,7 @@ export async function settle(tx: Db, actor: Actor, number: number): Promise<Stat
     })
     .where(eq(decisions.id, number));
   if (request) await retire(tx, request.decisionId, 'superseded', number);
+  await tellParticipants(tx, number);
   await audit(tx, actor, 'in_force', 'decision', number, { revision: revisionId });
   return 'in_force';
 }
@@ -141,6 +143,7 @@ export async function contest(
       .update(decisions)
       .set({ status, proposedRevisionId: null })
       .where(eq(decisions.id, number));
+    await tellRecorder(tx, number, revisionId, actor.personId);
     await audit(tx, actor, 'contest', 'decision', number, { revision: revisionId });
     return { status };
   });

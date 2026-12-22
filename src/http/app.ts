@@ -2,6 +2,7 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { chatRoutes } from '../chat/routes';
 import type { Db } from '../db/client';
 import type { Embedder } from '../decisions/embed';
 import { DomainError, type ErrorCode } from '../decisions/types';
@@ -39,6 +40,8 @@ export function createApp(deps: Deps): Hono {
     );
   });
   app.route('/api/v1', apiRoutes(deps));
+  app.route('/', chatRoutes(deps));
+  if (!deps.env.chat) app.post('/webhooks/google-chat', (c) => c.body(null, 404));
   app.route('/', webRoutes(deps));
 
   app.notFound((c) =>

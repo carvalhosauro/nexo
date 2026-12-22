@@ -12,6 +12,7 @@ import {
   responses,
   revisions,
 } from '../db/schema';
+import { ask, tellParticipants } from '../jobs/notify';
 import {
   type DraftInput,
   draftSchema,
@@ -165,7 +166,11 @@ export async function insertDecision(tx: Db, actor: Actor, input: DraftInput): P
 
 export async function createDecision(db: Db, actor: Actor, raw: DraftInput): Promise<Saved> {
   const input = parse(draftSchema, raw);
-  return db.transaction((tx) => insertDecision(tx, actor, input));
+  return db.transaction(async (tx) => {
+    const saved = await insertDecision(tx, actor, input);
+    await ask(tx, saved.number);
+    return saved;
+  });
 }
 
 const EDITABLE: Status[] = ['open', 'awaiting', 'contested'];
@@ -238,6 +243,7 @@ export async function reviseDecision(
     await replaceParticipants(tx, number, input.participantIds);
     await replaceLinks(tx, number, input.links);
     await reopenRequest(tx, number);
+    await ask(tx, number);
     await audit(tx, actor, 'revise', 'decision', number, { revision: rev.id, status });
     return { number, revisionId: rev.id, status };
   });
@@ -275,6 +281,7 @@ export async function completeRationale(
       )
       .where(eq(decisions.id, number));
     if (row.status !== 'in_force') await reopenRequest(tx, number);
+    await ask(tx, number);
     await audit(tx, actor, 'rationale', 'decision', number, { revision: rev.id });
     return { revisionId: rev.id };
   });
@@ -296,6 +303,7 @@ export async function setApprovers(
     await replaceApprovers(tx, number, ids);
     await audit(tx, actor, 'approvers', 'decision', number, { before, after: ids });
     await settle(tx, actor, number);
+    await ask(tx, number);
   });
 }
 
@@ -326,6 +334,7 @@ export async function updateMetadata(
       await assertActive(tx, patch.participantIds);
       await replaceParticipants(tx, number, patch.participantIds);
     }
+    await tellParticipants(tx, number);
     if (patch.links) await replaceLinks(tx, number, patch.links);
     await audit(tx, actor, 'metadata', 'decision', number, raw);
   });

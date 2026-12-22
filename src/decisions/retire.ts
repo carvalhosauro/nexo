@@ -2,6 +2,7 @@ import { and, eq, ne, sql } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
 import { decisions, retirements } from '../db/schema';
+import { ask, askToRevoke, tellRecorder } from '../jobs/notify';
 import { type DraftInput, draftSchema, parse, reasonSchema } from './draft';
 import { assertHuman, settle } from './respond';
 import { type Actor, DomainError } from './types';
@@ -39,6 +40,7 @@ export async function supersede(
       successorId: saved.number,
       requestedBy: actor.personId,
     });
+    await ask(tx, saved.number);
     await audit(tx, actor, 'propose_supersede', 'decision', oldNumber, { by: saved.number });
     return saved;
   });
@@ -70,6 +72,7 @@ export async function proposeRevocation(
       .values({ decisionId: number, kind: 'revoke', reason, requestedBy: actor.personId })
       .returning();
     if (!created) throw new Error('retirement not inserted');
+    await askToRevoke(tx, number, row.currentRevisionId ?? 0, created.id);
     await audit(tx, actor, 'propose_revoke', 'decision', number, { reason });
     return { retirementId: created.id };
   });
@@ -125,13 +128,19 @@ export async function resolveRetirement(
       if (verdict === 'approve') await retire(tx, request.decisionId, 'revoked', null);
     } else if (request.successorId !== null) {
       if (verdict === 'approve') await settle(tx, actor, request.successorId);
-      else
-        await tx
-          .update(decisions)
-          .set({ status: 'contested' })
-          .where(eq(decisions.id, request.successorId));
+      else await turnDown(tx, request.successorId, actor.personId);
     }
   });
+}
+
+/** The replacement was refused, so its author has to look at it again. */
+async function turnDown(tx: Db, successorId: number, by: number | null): Promise<void> {
+  const [row] = await tx
+    .update(decisions)
+    .set({ status: 'contested' })
+    .where(eq(decisions.id, successorId))
+    .returning();
+  if (row?.currentRevisionId) await tellRecorder(tx, successorId, row.currentRevisionId, by);
 }
 
 /** Ends a decision, closes the other requests about it and flags what depended on it. */
@@ -159,8 +168,7 @@ export async function retire(
     )
     .returning();
   for (const { successorId: rival } of rivals) {
-    if (rival !== null)
-      await tx.update(decisions).set({ status: 'contested' }).where(eq(decisions.id, rival));
+    if (rival !== null) await turnDown(tx, rival, null);
   }
   await tx.execute(sql`update decisions set review_needed = true
     where status not in ('superseded', 'revoked') and id in (

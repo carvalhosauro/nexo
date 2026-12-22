@@ -1,5 +1,5 @@
 {
-  "id": "e5a2a612-b703-4a40-a03c-04a23e54efa3",
+  "id": "bf05f1a0-ef5b-4b7e-8326-662ff263631d",
   "prevId": "0908648a-3714-4fee-bfa1-e10f8ed5014e",
   "version": "7",
   "dialect": "postgresql",
@@ -167,6 +167,49 @@
           "onUpdate": "no action"
         }
       },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.chat_links": {
+      "name": "chat_links",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "chat_user": {
+          "name": "chat_user",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chat_space": {
+          "name": "chat_space",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
