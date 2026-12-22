@@ -1,0 +1,65 @@
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { sql } from 'drizzle-orm';
+import { connect, type Db, migrate } from '../src/db/client';
+import { areas, features, people } from '../src/db/schema';
+import type { Actor, Role, Via } from '../src/decisions/types';
+
+let container: ReturnType<PostgreSqlContainer['start']> | undefined;
+let counter = 0;
+
+async function serverUrl(): Promise<string> {
+  if (process.env.TEST_DATABASE_URL) return process.env.TEST_DATABASE_URL;
+  container ??= new PostgreSqlContainer('pgvector/pgvector:pg17').start();
+  return (await container).getConnectionUri();
+}
+
+/** A migrated database of its own for one test file. */
+export async function testDb(): Promise<Db> {
+  const base = await serverUrl();
+  counter += 1;
+  const name = `t_${process.pid}_${Date.now()}_${counter}`;
+  const admin = connect(base);
+  await admin.db.execute(sql.raw(`create database ${name}`));
+  await admin.close();
+  const url = new URL(base);
+  url.pathname = `/${name}`;
+  // Not closed: afterAll inside beforeAll would fire too early, and the process ends with the file.
+  const { db } = connect(url.toString());
+  await migrate(db);
+  return db;
+}
+
+let seq = 0;
+
+export async function makePerson(
+  db: Db,
+  over: { name?: string; email?: string; role?: Role; active?: boolean } = {},
+) {
+  seq += 1;
+  const [row] = await db
+    .insert(people)
+    .values({ email: `p${seq}@example.com`, name: `Pessoa ${seq}`, ...over })
+    .returning();
+  if (!row) throw new Error('no person');
+  return row;
+}
+
+export async function makeFeature(db: Db, over: { name?: string; area?: string } = {}) {
+  seq += 1;
+  const areaName = over.area ?? `Área ${seq}`;
+  await db.insert(areas).values({ name: areaName }).onConflictDoNothing();
+  const [area] = await db.select().from(areas).where(sql`${areas.name} = ${areaName}`);
+  if (!area) throw new Error('no area');
+  const [row] = await db
+    .insert(features)
+    .values({ areaId: area.id, name: over.name ?? `Feature ${seq}` })
+    .returning();
+  if (!row) throw new Error('no feature');
+  return row;
+}
+
+export const actorOf = (p: { id: number; role: Role }, via: Via = 'web'): Actor => ({
+  personId: p.id,
+  role: p.role,
+  via,
+});

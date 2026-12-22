@@ -1,0 +1,16 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: decisions
+      POSTGRES_PASSWORD: decisions
+      POSTGRES_DB: decisions
+    ports: ["127.0.0.1:5439:5432"]
+    # TCP on purpose: the init phase only listens on the socket.
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "decisions"]
+      interval: 1s
+      retries: 60
+    volumes: ["dev-db:/var/lib/postgresql/data"]
+volumes:
+  dev-db:
