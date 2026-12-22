@@ -102,6 +102,8 @@ bun run dev
 `bun test` runs everything against a real Postgres in Docker; `bun run test:fast` reuses the development
 one. After changing `src/cli`, run `bun run build:cli` and commit `plugin/dist/cli.mjs`.
 
+The checks every change goes through, and the tools they need, are in [AGENTS.md](AGENTS.md).
+
 ## License
 
 [MIT](LICENSE). See also [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
