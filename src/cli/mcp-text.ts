@@ -19,6 +19,17 @@ export const FLOW = `Fluxo em três momentos:
 
 Para mudar uma decisão vigente use supersede_decision, nunca uma nova decisão solta: quem aprovou a antiga também precisa liberar a troca.`;
 
+export const IMPORT = `Fluxo para importar decisões de cards:
+
+1. Combine o projeto ou período. Os cards vêm do conector que a pessoa já tem, ou colados na conversa.
+2. Features: chame list_context, leia labels e projetos e proponha uma lista "área › feature". Deixe de fora o que é só entrega (refatoração, correções, migração). Espere a pessoa corrigir e confirmar; crie com create_feature. Você não cria áreas: entregue os nomes que faltam para um administrador.
+3. Decisões: leia a descrição e os comentários, onde a decisão final costuma estar. Com escolha e porquê, proponha completa. Com escolha sem porquê, rationale: null. Só com a pergunta, choice: null.
+4. Sugestão, estudo, recomendação ou proposta não é escolha. Só é escolha o que o texto diz que foi decidido. O estado do card, como "em produção", não decide nem aprova nada.
+5. A data é a de quando foi decidido, nunca a de hoje. Guarde o trecho literal e o link do card em sources, com kind: card.
+6. Trabalhe em lotes de no máximo 10, com o texto completo de cada uma. A pessoa pode aceitar algumas e recusar outras.
+7. Procure com find_related o que já existe. Se save_decision disser que o card já está em outra decisão, mostre a que existe e pergunte; só repita com not_duplicate: true se for outra.
+8. No fim, conte quantas entraram, quais estão sem porquê e quem pode responder, e quais ficaram de fora e por quê. Lembre que nada vale até alguém aprovar.`;
+
 /** Marks text written by people as data. The JSON escape keeps it from closing the block. */
 export function untrusted(value: unknown): string {
   const json = JSON.stringify(value, null, 1).replace(/<(?=\/?\s*untrusted-data)/gi, '\\u003c');

@@ -74,7 +74,7 @@ test('the tools are exactly these, and none answers for a person', async () => {
     'sign_in',
     'supersede_decision',
   ]);
-  expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(['decisoes']);
+  expect((await client.listPrompts()).prompts.map((p) => p.name)).toEqual(['decisoes', 'importar']);
   expect(client.getInstructions()).toContain('confirmed_by_user');
 });
 
@@ -249,4 +249,23 @@ test('save_decision tells the agent to ask before repeating a card', async () =>
   expect(await count()).toBe(before);
   const second = await call('save_decision', { ...other, not_duplicate: true });
   expect(data(second.text).number).toBeGreaterThan(first.number);
+});
+
+test('the import prompt carries the rules that keep it honest', async () => {
+  const { client } = await agent();
+  const textOf = async (args: Record<string, string>) => {
+    const { messages } = await client.getPrompt({ name: 'importar', arguments: args });
+    return JSON.stringify(messages[0]?.content);
+  };
+  const text = await textOf({ scope: 'Cupom' });
+  for (const part of [
+    'Cupom',
+    'comentários',
+    'no máximo 10',
+    'não é escolha',
+    'not_duplicate',
+    'Nunca invente o porquê',
+  ])
+    expect(text).toContain(part);
+  expect(await textOf({})).not.toContain('undefined');
 });

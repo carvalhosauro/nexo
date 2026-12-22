@@ -59,7 +59,7 @@ test('the session hook prints one short instruction and touches nothing', async 
   expect(text.length).toBeLessThan(600);
 });
 
-test('the skill only names tools that exist, and the bundle offers them under Node', async () => {
+test('the skills only name tools that exist, and the bundle offers them under Node', async () => {
   const client = new Client({ name: 'test', version: '0' });
   const env = { PATH: process.env.PATH ?? '', XDG_CONFIG_HOME: tmpdir() };
   await client.connect(
@@ -67,11 +67,26 @@ test('the skill only names tools that exist, and the bundle offers them under No
   );
   const tools = (await client.listTools()).tools.map((t) => t.name);
   await client.close();
-  const skill = await readFile('plugin/skills/decisoes/SKILL.md', 'utf8');
-  const named = [...skill.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((m) => m[1] ?? '');
-  expect(named.length).toBeGreaterThan(5);
-  const fields = ['confirmed_by_user', 'not_similar', 'depends_on', 'conflicts_with'];
-  expect(named.filter((n) => !tools.includes(n) && !fields.includes(n))).toEqual([]);
+  const fields = [
+    'confirmed_by_user',
+    'not_similar',
+    'not_duplicate',
+    'depends_on',
+    'conflicts_with',
+  ];
+  for (const name of ['decisoes', 'importar']) {
+    const skill = await readFile(`plugin/skills/${name}/SKILL.md`, 'utf8');
+    const named = [...skill.matchAll(/`([a-z]+_[a-z_]+)`/g)].map((m) => m[1] ?? '');
+    expect(named.length).toBeGreaterThan(4);
+    expect(named.filter((n) => !tools.includes(n) && !fields.includes(n))).toEqual([]);
+  }
+});
+
+test('the plugin ships the import skill', async () => {
+  const skill = await readFile('plugin/skills/importar/SKILL.md', 'utf8');
+  const [, head = ''] = skill.split('---');
+  expect(head).toContain('name: importar');
+  expect(head).toMatch(/description: .*cards.*Linear/);
 });
 
 test('the desktop bundle holds its manifest and the same server', async () => {

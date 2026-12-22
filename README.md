@@ -82,6 +82,16 @@ What agents can do: search, read, propose decisions, replacements and revocation
 add links. What they cannot do: approve, contest or acknowledge. There is no tool for it, and the server
 refuses it.
 
+## Import decisions from cards
+
+With the Linear connector (or another card tracker's) turned on in Claude, ask: "import the decisions from
+project X". The agent reads descriptions and comments, proposes the features first and then the decisions,
+at most 10 at a time, and saves only what you confirm. A card with a choice and no reason goes in with the
+reason pending; a card with only the question goes in as open; a card already imported is pointed out, not
+duplicated. Nothing applies until someone approves it.
+
+The server never talks to Linear and holds no key for it. In Claude Desktop, use the `importar` prompt.
+
 ## Good to know
 
 - Every member reads every decision. Do not record personal data or secrets. An administrator can hide

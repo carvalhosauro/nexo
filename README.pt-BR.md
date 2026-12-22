@@ -83,6 +83,16 @@ O que o agente pode: buscar, ler, propor decisões, substituições e revogaçõ
 adicionar ligações. O que não pode: aprovar, contestar ou marcar ciência. Não há ferramenta para isso, e
 o servidor recusa.
 
+## Importar decisões de cards
+
+Com o conector do Linear (ou de outro gerenciador de cards) ligado no Claude, peça: "importe as decisões
+do projeto X". O agente lê descrições e comentários, propõe primeiro as features e depois as decisões, em
+lotes de até 10, e só grava o que você confirmar. Card com escolha e sem motivo entra com o porquê
+pendente; card só com a pergunta entra em aberto; card já importado é apontado em vez de duplicado. Nada
+vale até alguém aprovar.
+
+O servidor não acessa o Linear nem guarda chave dele. No Claude Desktop, use o prompt `importar`.
+
 ## Bom saber
 
 - Todos os membros leem todas as decisões. Não registre dados pessoais nem segredos. Um administrador
