@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "decisions": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/cli.mjs", "mcp"],
+      "env": { "DECISIONS_URL": "${user_config.server_url}" }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "manifest_version": "0.3",
+  "name": "decision-tracker",
+  "display_name": "Decision Tracker",
+  "version": "0.1.0",
+  "description": "Look up and record your team's product decisions. Agents propose, people approve.",
+  "author": { "name": "Decision Tracker contributors" },
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "server/cli.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/cli.mjs", "mcp"],
+      "env": { "DECISIONS_URL": "${user_config.server_url}" }
+    }
+  },
+  "user_config": {
+    "server_url": {
+      "type": "string",
+      "title": "Server address",
+      "description": "The address of your team's server, such as https://decisions.example.com",
+      "required": true
+    }
+  },
+  "compatibility": { "runtimes": { "node": ">=18.0.0" } }
+}

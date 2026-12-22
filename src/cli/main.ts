@@ -11,7 +11,7 @@ const HELP = `decisions ${pkg.version}
   decisions mcp           servidor MCP (usado pelo Claude)`;
 
 async function login(url: string | undefined) {
-  const api = createApi({ store: fileStore(), url: url ?? process.env.DECISIONS_URL });
+  const api = createApi({ store: fileStore(), url: url ?? configuredUrl() });
   const { verificationUrl, userCode } = await api.startSignIn();
   console.log(`Abra ${verificationUrl}\nConfira o código: ${userCode}`);
   // Ends on its own: the server refuses the code after ten minutes.
@@ -21,6 +21,12 @@ async function login(url: string | undefined) {
     if (person) return console.log(`Conectado como ${person.name}. (${credentialsPath()})`);
   }
 }
+
+/** An option left blank can arrive as its own placeholder. */
+const configuredUrl = () => {
+  const url = process.env.DECISIONS_URL?.trim();
+  return url && !url.startsWith('$') ? url : undefined;
+};
 
 const [command, arg] = process.argv.slice(2);
 try {
@@ -33,8 +39,10 @@ try {
       console.log('Sessão encerrada.');
       break;
     case 'mcp': {
-      const url = process.env.DECISIONS_URL || undefined;
-      await createMcp(createApi({ store: fileStore(), url })).connect(new StdioServerTransport());
+      const url = configuredUrl();
+      await createMcp(createApi({ store: fileStore(), ...(url ? { url } : {}) })).connect(
+        new StdioServerTransport(),
+      );
       break;
     }
     case '--version':

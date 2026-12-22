@@ -1,0 +1,12 @@
+{
+  "name": "decision-tracker",
+  "description": "Versioned product decisions for teams that build with AI agents",
+  "owner": { "name": "Decision Tracker contributors" },
+  "plugins": [
+    {
+      "name": "decision-tracker",
+      "source": "./plugin",
+      "description": "Look up, record and close product decisions while you build"
+    }
+  ]
+}
