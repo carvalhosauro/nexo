@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import type { PgDatabase } from 'drizzle-orm/pg-core';
 import type { PostgresJsQueryResultHKT } from 'drizzle-orm/postgres-js';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -16,5 +17,11 @@ export function connect(url: string): { db: Db; close: () => Promise<void> } {
 const MIGRATIONS = new URL('./migrations', import.meta.url).pathname;
 
 export async function migrate(db: Db): Promise<void> {
-  await runMigrations(db as Parameters<typeof runMigrations>[0], { migrationsFolder: MIGRATIONS });
+  // Held on its own connection, so servers that start together take turns.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(7235001)`);
+    await runMigrations(db as Parameters<typeof runMigrations>[0], {
+      migrationsFolder: MIGRATIONS,
+    });
+  });
 }

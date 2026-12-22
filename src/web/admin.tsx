@@ -1,5 +1,7 @@
+import { strToU8, zipSync } from 'fflate';
 import { Hono, type Context as Http } from 'hono';
 import { type RedactableField, redactRevision } from '../decisions/write';
+import { exportAll } from '../export';
 import type { Deps } from '../http/app';
 import type { Key } from '../i18n';
 import { assertAdmin, invitePeople, listPeople, setPersonActive, setPersonRole } from '../people';
@@ -40,6 +42,9 @@ function Frame({ view, title, children }: { view: View; title: Key; children?: u
             {t(key)}
           </a>
         ))}
+        <a href="/admin/export" download>
+          {t('admin.export')}
+        </a>
       </nav>
       <h1>{t(title)}</h1>
       <Flash view={view} />
@@ -287,6 +292,18 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
       await createFeature(db, actor, { areaId, name: field('name'), confirmed: true });
     }
     return back(c, 'features', 'done.saved');
+  });
+
+  app.get('/export', async (c) => {
+    const { json, markdown } = await exportAll(db);
+    const files = Object.fromEntries(markdown.map((f) => [f.path, strToU8(f.body)]));
+    files['decisions.json'] = strToU8(JSON.stringify(json, null, 2));
+    const name = `decisions-${json.exportedAt.slice(0, 10)}.zip`;
+    return c.body(new Uint8Array(zipSync(files)), 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'no-store',
+    });
   });
 
   app.post('/redact', async (c) => {

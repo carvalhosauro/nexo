@@ -1,0 +1,90 @@
+# Decision Tracker
+
+[English](README.md)
+
+Git para decisões de produto. O que foi decidido, como era antes, quem concordou, quando e **por quê**,
+para ninguém ter que redescobrir semanas depois da entrega.
+
+- **Registra durante o desenvolvimento.** Um plugin para Claude Code e Claude Desktop consulta as
+  decisões antes de o agente mexer numa feature, avisa conflitos e propõe o que registrar.
+- **Quem aprova é gente.** O agente propõe. Só uma pessoa aprova, no site ou no Google Chat, e cada
+  aprovação aponta para o texto exato que ela viu.
+- **Nada se perde.** Uma decisão nunca é sobrescrita: ganha uma versão nova ou uma substituta. Quem
+  aprovou a antiga precisa concordar com a troca.
+- **Nunca inventa o motivo.** Quando ninguém sabe o porquê, a decisão diz isso e mostra quem pode
+  responder.
+
+Um servidor por organização, hospedado por você. Nenhum modelo de linguagem roda no servidor. A busca
+usa palavras e um pequeno modelo local, então nenhum texto vai para outro serviço.
+
+## Experimentar
+
+Precisa de Docker. Isto sobe um servidor descartável, onde qualquer e-mail entra.
+
+```sh
+docker compose -f docker-compose.try.yml up --build
+```
+
+1. Abra <http://localhost:3000> e entre como `you@example.com`, que ali é administrador.
+2. Em **Administração → Áreas**, adicione uma área, como `Loja`. Em **Features**, adicione uma feature.
+3. Escolha **Nova decisão**, preencha, marque você mesmo em **Quem aprova** e salve.
+4. Aprove. Ela passa a valer.
+
+A interface segue o idioma do navegador ou a escolha no rodapé: português ou inglês. O primeiro início
+baixa o modelo de busca (cerca de 130 MB). Até ele chegar, a busca usa só palavras.
+
+Para apagar tudo: `docker compose -f docker-compose.try.yml down -v`.
+
+## Usar com o time
+
+Precisa de uma máquina com Docker, um domínio com HTTPS e uma organização no Google Workspace.
+
+1. Crie as chaves de login do Google: [docs/google-setup.md](docs/google-setup.md) (em inglês).
+2. `cp .env.example .env` e preencha `PUBLIC_URL`, `POSTGRES_PASSWORD`, `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `ALLOWED_DOMAINS` e `ADMIN_EMAILS`. Deixe `DEV_LOGIN` vazio.
+3. `docker compose up -d --build`. O servidor escuta em `127.0.0.1:3000`.
+4. Aponte seu proxy HTTPS para ele. Com o [Caddy](https://caddyserver.com):
+
+   ```
+   decisions.example.com {
+     reverse_proxy 127.0.0.1:3000
+   }
+   ```
+
+5. Entre com um endereço de `ADMIN_EMAILS`, crie as áreas e convide as pessoas em
+   **Administração → Pessoas**. Quem foi convidado já pode ser escolhido como aprovador antes de entrar.
+6. Configure o [backup](docs/backup.md) (em inglês).
+
+Para atualizar: `git pull && docker compose up -d --build`. O banco é migrado na subida.
+
+## Conectar os agentes
+
+Cada pessoa precisa do Node.js 18 ou mais novo no computador.
+
+**Claude Code.** Troque `DONO/REPO` pelo endereço deste repositório:
+
+```
+/plugin marketplace add DONO/REPO
+/plugin install decision-tracker@decision-tracker
+```
+
+Informe o endereço do servidor quando for pedido. Na primeira vez que precisar do servidor, o agente
+mostra um link e um código: abra o link, confira o código e confirme.
+
+**Claude Desktop.** Rode `bun run build:desktop`, distribua `dist/decision-tracker.mcpb` e abra o arquivo
+com o Claude Desktop. Ele traz as ferramentas, mas não o aviso de início de sessão que faz o Claude Code
+consultar sozinho.
+
+O que o agente pode: buscar, ler, propor decisões, substituições e revogações, criar features e
+adicionar ligações. O que não pode: aprovar, contestar ou marcar ciência. Não há ferramenta para isso, e
+o servidor recusa.
+
+## Bom saber
+
+- Todos os membros leem todas as decisões. Não registre dados pessoais nem segredos. Um administrador
+  pode ocultar o texto que não deveria estar ali.
+- Guarde o trecho que sustenta a decisão e o link da fonte, não o documento inteiro.
+- **Administração → Exportar tudo** baixa todas as decisões em Markdown e JSON.
+- `GET /healthz` responde 200 quando o servidor e o banco estão no ar.
+
+Para desenvolver, veja [Develop](README.md#develop). Licença [MIT](LICENSE).

@@ -14,8 +14,8 @@ async function serverUrl(): Promise<string> {
   return (await container).getConnectionUri();
 }
 
-/** A migrated database of its own for one test file. */
-export async function testDb(): Promise<Db> {
+/** The address of a new, empty database. */
+export async function emptyDb(): Promise<string> {
   const base = await serverUrl();
   counter += 1;
   const name = `t_${process.pid}_${Date.now()}_${counter}`;
@@ -24,8 +24,13 @@ export async function testDb(): Promise<Db> {
   await admin.close();
   const url = new URL(base);
   url.pathname = `/${name}`;
+  return url.toString();
+}
+
+/** A migrated database of its own for one test file. */
+export async function testDb(): Promise<Db> {
   // Not closed: afterAll inside beforeAll would fire too early, and the process ends with the file.
-  const { db } = connect(url.toString());
+  const { db } = connect(await emptyDb());
   await migrate(db);
   return db;
 }

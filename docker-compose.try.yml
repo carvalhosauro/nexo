@@ -1,0 +1,30 @@
+# To look around on your own machine: anyone who opens it signs in with any e-mail.
+# docker compose -f docker-compose.try.yml up --build
+name: decision-tracker-try
+services:
+  app:
+    build: .
+    environment:
+      NODE_ENV: development
+      DEV_LOGIN: "1"
+      ADMIN_EMAILS: you@example.com
+      PUBLIC_URL: http://localhost:${HOST_PORT:-3000}
+      DATABASE_URL: postgres://decisions:decisions@db:5432/decisions
+    ports: ["127.0.0.1:${HOST_PORT:-3000}:3000"]
+    volumes: ["models:/data/models"]
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: decisions
+      POSTGRES_PASSWORD: decisions
+      POSTGRES_DB: decisions
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "decisions"]
+      interval: 1s
+      retries: 60
+    volumes: ["db:/var/lib/postgresql/data"]
+volumes:
+  db:
+  models:

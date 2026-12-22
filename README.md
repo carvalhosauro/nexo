@@ -1,0 +1,103 @@
+# Decision Tracker
+
+[Português](README.pt-BR.md)
+
+Git for product decisions. What was decided, what it was before, who agreed, when, and **why**, so
+nobody has to rediscover it weeks after the feature shipped.
+
+- **Recorded while you build.** A plugin for Claude Code and Claude Desktop looks decisions up before
+  the agent changes a feature, warns about conflicts and proposes what to record.
+- **Approved by people.** Agents propose. Only a person approves, on the web or in Google Chat, and
+  each approval points at the exact text that person saw.
+- **Nothing is lost.** A decision is never edited over: it gets a new version or a successor. Whoever
+  approved the old one has to agree before it is replaced.
+- **Never makes up a reason.** When nobody knows why, the decision says so and names who can answer.
+
+One server per organization, self-hosted. No language model runs on the server. Search uses words and
+a small local embedding model, so no text is sent to another service.
+
+## Try it
+
+You need Docker. This starts a throwaway server where anyone signs in with any e-mail.
+
+```sh
+docker compose -f docker-compose.try.yml up --build
+```
+
+1. Open <http://localhost:3000> and sign in as `you@example.com`, which is an administrator there.
+2. In **Administração → Áreas**, add an area, such as `Store`. In **Features**, add a feature.
+3. Choose **Nova decisão**, fill it in, mark yourself under **Quem aprova** and save.
+4. Approve it. It is now in force.
+
+The interface follows the browser's language or the choice in the page footer: Portuguese or English.
+The first start downloads the search model (about 130 MB). Until it arrives, search uses words only.
+
+To erase everything: `docker compose -f docker-compose.try.yml down -v`.
+
+## Run it for your team
+
+You need a machine with Docker, a domain with HTTPS, and a Google Workspace organization.
+
+1. Create the Google sign-in keys: [docs/google-setup.md](docs/google-setup.md).
+2. `cp .env.example .env` and fill in `PUBLIC_URL`, `POSTGRES_PASSWORD`, `GOOGLE_CLIENT_ID`,
+   `GOOGLE_CLIENT_SECRET`, `ALLOWED_DOMAINS` and `ADMIN_EMAILS`. Leave `DEV_LOGIN` empty.
+3. `docker compose up -d --build`. The server listens on `127.0.0.1:3000`.
+4. Point your HTTPS proxy at it. With [Caddy](https://caddyserver.com):
+
+   ```
+   decisions.example.com {
+     reverse_proxy 127.0.0.1:3000
+   }
+   ```
+
+5. Sign in with an address from `ADMIN_EMAILS`, add the areas, and invite people in
+   **Administração → Pessoas**. Invited people can be chosen as approvers before they first sign in.
+6. Set up [backups](docs/backup.md).
+
+To update: `git pull && docker compose up -d --build`. The database is migrated on start.
+
+## Connect the agents
+
+Node.js 18 or later must be installed on each person's computer.
+
+**Claude Code.** Replace `OWNER/REPO` with where this repository lives:
+
+```
+/plugin marketplace add OWNER/REPO
+/plugin install decision-tracker@decision-tracker
+```
+
+Set the server address when asked. The first time the agent needs the server it shows a link and a
+code: open the link, check the code and confirm.
+
+**Claude Desktop.** Run `bun run build:desktop`, share `dist/decision-tracker.mcpb`, and open it with
+Claude Desktop. It brings the tools, but not the session hook that makes Claude Code look decisions up
+on its own.
+
+What agents can do: search, read, propose decisions, replacements and revocations, create features and
+add links. What they cannot do: approve, contest or acknowledge. There is no tool for it, and the server
+refuses it.
+
+## Good to know
+
+- Every member reads every decision. Do not record personal data or secrets. An administrator can hide
+  text that should not be there.
+- Keep the quote that supports a decision and a link to the source, not the whole document.
+- **Administração → Exportar tudo** downloads every decision as Markdown and JSON.
+- `GET /healthz` answers 200 when the server and its database are up.
+
+## Develop
+
+```sh
+docker compose -f docker-compose.dev.yml up -d
+bun install
+cp .env.example .env   # then set DEV_LOGIN=1
+bun run dev
+```
+
+`bun test` runs everything against a real Postgres in Docker; `bun run test:fast` reuses the development
+one. After changing `src/cli`, run `bun run build:cli` and commit `plugin/dist/cli.mjs`.
+
+## License
+
+[MIT](LICENSE). See also [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

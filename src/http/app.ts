@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
@@ -38,6 +39,14 @@ export function createApp(deps: Deps): Hono {
       'Content-Security-Policy',
       "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com",
     );
+  });
+  app.get('/healthz', async (c) => {
+    const answer = deps.db.execute(sql`select 1`).then(
+      () => true,
+      () => false,
+    );
+    const ok = await Promise.race([answer, Bun.sleep(3000).then(() => false)]);
+    return c.text(ok ? 'ok' : 'database unavailable', ok ? 200 : 503);
   });
   app.route('/api/v1', apiRoutes(deps));
   app.route('/', chatRoutes(deps));
