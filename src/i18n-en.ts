@@ -118,6 +118,8 @@ export const en: Record<Key, string> = {
   'decision.depends_on.in': 'is the basis of',
   'decision.conflicts_with.out': 'conflicts with',
   'decision.conflicts_with.in': 'conflicts with',
+  'decision.story': 'How we got here',
+  'decision.wholeStory': 'See the whole story of {name}',
   'decision.history': 'History',
   'decision.supersededBy': 'This decision no longer applies. Follow',
   'decision.replaces': 'Replaces',
@@ -165,6 +167,8 @@ export const en: Record<Key, string> = {
   'feature.empty': 'This feature has no decisions yet.',
   'feature.until': 'until {date}',
   'feature.recordedOn': 'date recorded',
+  'feature.replaces': 'replaces',
+  'feature.reason': 'Reason for the change:',
   'feature.replacedBy': 'replaced by',
 
   'form.none': 'Not given',

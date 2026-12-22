@@ -116,6 +116,8 @@ export const pt = {
   'decision.depends_on.in': 'é base de',
   'decision.conflicts_with.out': 'conflita com',
   'decision.conflicts_with.in': 'conflita com',
+  'decision.story': 'Como chegamos aqui',
+  'decision.wholeStory': 'Ver a história completa de {name}',
   'decision.history': 'Histórico',
   'decision.supersededBy': 'Esta decisão não vale mais. Siga',
   'decision.replaces': 'Substitui',
@@ -163,6 +165,8 @@ export const pt = {
   'feature.empty': 'Esta feature ainda não tem decisões.',
   'feature.until': 'até {date}',
   'feature.recordedOn': 'data do registro',
+  'feature.replaces': 'substitui',
+  'feature.reason': 'Motivo da troca:',
   'feature.replacedBy': 'substituída por',
 
   'form.none': 'Não informado',

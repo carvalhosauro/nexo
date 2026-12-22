@@ -108,10 +108,10 @@ type RevisionRow = typeof revisions.$inferSelect;
 type RetirementRow = typeof retirements.$inferSelect;
 type ResponseRow = typeof responses.$inferSelect;
 /** A decision with the text it shows today. */
-export type Dated = { d: typeof decisions.$inferSelect; r: RevisionRow };
+type Dated = { d: typeof decisions.$inferSelect; r: RevisionRow };
 
 /** The day it was decided, or the day it was recorded when nobody said. */
-export const dateOf = ({ d, r }: Dated) => r.decidedOn ?? d.createdAt.toISOString().slice(0, 10);
+const dateOf = ({ d, r }: Dated) => r.decidedOn ?? d.createdAt.toISOString().slice(0, 10);
 
 async function loadDecision(db: Db, number: number) {
   const [row] = await db

@@ -121,6 +121,61 @@ test('a replaced decision points to the current one, and dependents ask for revi
   expect(line).toContain('Regra nova');
 });
 
+async function replaced(old: { number: number }, over: Partial<Parameters<typeof draft>[0]>) {
+  const input = draft({ approverIds: [ana.id], featureId, ...over });
+  const d = await supersede(db, actorOf(ana), old.number, input);
+  await approve(db, actorOf(ana), d.number, d.revisionId);
+  return d;
+}
+
+async function applied(over: Partial<Parameters<typeof draft>[0]>) {
+  const d = await make(over);
+  await approve(db, actorOf(ana), d.number, d.revisionId);
+  return d;
+}
+
+test('the decision page shows how it got here', async () => {
+  const f = await makeFeature(db);
+  const a = await applied({ featureId: f.id, title: 'Teto de 10%' });
+  const b = await replaced(a, {
+    featureId: f.id,
+    title: 'Teto de 15%',
+    rationale: 'Caiu a adesão',
+  });
+  await applied({ featureId: f.id, title: 'Outra regra' });
+  const { html, text } = await page(`/d/${b.number}`);
+  expect(text).toMatch(
+    /Como chegamos aqui.*Teto de 10%.*Teto de 15%.*Motivo da troca: Caiu a adesão/,
+  );
+  expect(text).toContain('Outra regra');
+  const current = /<li[^>]*aria-current="true"[\s\S]*?<\/li>/.exec(html)?.[0];
+  expect(current).toContain(`href="/d/${b.number}"`);
+});
+
+test('with more than five decisions, only the chain and a link to the whole story', async () => {
+  const f = await makeFeature(db);
+  const a = await applied({ featureId: f.id, title: 'Primeira regra' });
+  const b = await replaced(a, { featureId: f.id, title: 'Segunda regra' });
+  for (const n of [1, 2, 3, 4]) await applied({ featureId: f.id, title: `Solta ${n}` });
+  const { html, text } = await page(`/d/${b.number}`);
+  expect(text).toContain('Primeira regra');
+  expect(text).not.toContain('Solta');
+  expect(html).toMatch(new RegExp(`href="/f/${f.id}"[^>]*>[^<]*história completa`));
+});
+
+test('a replacement without a reason says it is pending', async () => {
+  const f = await makeFeature(db);
+  const a = await applied({ featureId: f.id });
+  const b = await replaced(a, { featureId: f.id, rationale: null });
+  expect((await page(`/d/${b.number}`)).text).toContain('Motivo da troca: pendente');
+});
+
+test('a feature with a single decision has no story section', async () => {
+  const f = await makeFeature(db);
+  const a = await applied({ featureId: f.id });
+  expect((await page(`/d/${a.number}`)).text).not.toContain('Como chegamos aqui');
+});
+
 test('hostile text is escaped and unsafe addresses are not links', async () => {
   const evil = '<script>alert(1)</script>';
   const d = await make({

@@ -1,6 +1,6 @@
-import type { TimelineEntry } from '../decisions/lists';
+import type { TimelineEntry } from '../decisions/timeline';
 import { Layout, type View } from './layout';
-import { calendar, StatusBadge } from './parts';
+import { Timeline } from './timeline';
 
 export function FeaturePage(props: {
   view: View;
@@ -27,37 +27,7 @@ export function FeaturePage(props: {
       ) : (
         <section>
           <h2>{t('feature.timeline')}</h2>
-          <ol class="timeline">
-            {entries.map((e) => (
-              <li class={e.until ? 'past' : ''}>
-                <p class="when">
-                  <time datetime={e.date}>{calendar(view, e.date, e.precision)}</time>
-                  {e.until && (
-                    <span>{t('feature.until', { date: calendar(view, e.until, 'day') })}</span>
-                  )}
-                  {e.dateIsRecorded && <span>({t('feature.recordedOn')})</span>}
-                </p>
-                <div>
-                  <div class="row-head">
-                    <span class="number">D-{e.number}</span>
-                    <a class="row-title" href={`/d/${e.number}`}>
-                      {e.title}
-                    </a>
-                    <StatusBadge view={view} status={e.status} />
-                  </div>
-                  {e.choice && <p class="row-choice">{e.choice}</p>}
-                  {e.replacedBy && (
-                    <p class="meta">
-                      <span>
-                        {t('feature.replacedBy')}{' '}
-                        <a href={`/d/${e.replacedBy}`}>D-{e.replacedBy}</a>
-                      </span>
-                    </p>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ol>
+          <Timeline view={view} entries={entries} />
           <a class="button" href={`/new?feature=${feature.id}`}>
             {t('search.record')}
           </a>

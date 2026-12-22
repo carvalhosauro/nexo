@@ -6,6 +6,7 @@ import { getDecision, type RevisionView } from '../decisions/read';
 import { acknowledge, approve, contest } from '../decisions/respond';
 import { proposeRevocation, resolveRetirement } from '../decisions/retire';
 import { searchDecisions } from '../decisions/search';
+import { decisionStory } from '../decisions/timeline';
 import { DomainError } from '../decisions/types';
 import {
   completeRationale,
@@ -25,14 +26,18 @@ import { DecisionPage, HistoryPage } from './decision';
 import { chosen, readLinks } from './form-values';
 import { document } from './layout';
 import { type C, done, field, form, number, pathId } from './request';
+import { Story } from './timeline';
 
 /** Reading a decision and answering it. */
-export function decisionRoutes({ db }: Deps): Hono<WebVars> {
+export function decisionRoutes({ db, env }: Deps): Hono<WebVars> {
   const web = new Hono<WebVars>();
 
   async function decisionPage(c: C, n: number, error?: DomainError) {
     const [d, context] = await Promise.all([getDecision(db, n), listContext(db)]);
-    const old = d.replaces?.status === 'pending' ? await getDecision(db, d.replaces.number) : null;
+    const [old, entries] = await Promise.all([
+      d.replaces?.status === 'pending' ? getDecision(db, d.replaces.number) : null,
+      decisionStory(db, d.feature.id, n, env.timezone),
+    ]);
     const view = c.get('view');
     const can = abilities(d, c.get('person'), old);
     const message = error && translateError(view.lang, error.message);
@@ -43,6 +48,7 @@ export function decisionRoutes({ db }: Deps): Hono<WebVars> {
           view={view}
           d={d}
           {...(message ? { error: message } : {})}
+          story={<Story {...{ view, entries, number: n, feature: d.feature }} />}
           turn={<YourTurn {...props} />}
           work={<YourWork {...props} />}
           tools={<Tools {...props} />}

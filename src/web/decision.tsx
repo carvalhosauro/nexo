@@ -265,7 +265,7 @@ function Heading({ view, d }: Props) {
   );
 }
 
-type Slots = { turn: unknown; work: unknown; tools: unknown };
+type Slots = { turn: unknown; work: unknown; tools: unknown; story: unknown };
 
 export function DecisionPage({
   view,
@@ -274,6 +274,7 @@ export function DecisionPage({
   turn,
   work,
   tools,
+  story,
 }: Props & Slots & { error?: string }) {
   const { t } = view;
   return (
@@ -304,6 +305,7 @@ export function DecisionPage({
             <People view={view} d={d} />
           </div>
         </div>
+        {story}
         {tools}
         <p>
           <a class="alone" href={`/d/${d.number}/history`}>

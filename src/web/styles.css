@@ -862,6 +862,17 @@
     font-weight: 400;
     color: var(--soft);
   }
+  .timeline [aria-current] {
+    background: var(--active);
+    box-shadow: 0 0 0 0.75rem var(--active);
+    clip-path: inset(0 -0.75rem);
+  }
+  .reason {
+    margin: 0.2rem 0 0;
+    max-width: 76ch;
+    font-size: 0.91rem;
+    white-space: pre-line;
+  }
   .timeline + .button {
     margin-top: 1rem;
   }

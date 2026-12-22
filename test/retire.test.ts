@@ -3,10 +3,11 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../src/db/client';
 import { auditLog } from '../src/db/schema';
 import { linkDecisions } from '../src/decisions/links';
-import { featureTimeline, myQueue } from '../src/decisions/lists';
+import { myQueue } from '../src/decisions/lists';
 import { getDecision } from '../src/decisions/read';
 import { approve } from '../src/decisions/respond';
 import { proposeRevocation, resolveRetirement, supersede } from '../src/decisions/retire';
+import { featureTimeline } from '../src/decisions/timeline';
 import { createDecision, reviseDecision, updateMetadata } from '../src/decisions/write';
 import { actorOf, draft, errorCode, makeFeature, makePerson, testDb } from './support';
 
@@ -227,7 +228,7 @@ test('history keeps what came before and until when it was valid', async () => {
   const old = await getDecision(db, a.number);
   expect(old.replacedBy).toMatchObject({ number: b.number, date: '2026-05-04' });
   expect(old.replacedBy?.approvedAt).toBeInstanceOf(Date);
-  const [first] = await featureTimeline(db, f.id);
+  const [first] = await featureTimeline(db, f.id, 'UTC');
   expect(first).toMatchObject({ number: a.number, until: '2026-05-04', replacedBy: b.number });
 });
 

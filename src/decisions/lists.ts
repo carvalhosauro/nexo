@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db } from '../db/client';
-import { areas, decisions, features, retirements, revisions } from '../db/schema';
-import { type Dated, dateOf } from './read';
+import { areas, decisions, features, revisions } from '../db/schema';
 import type { Status } from './types';
 
 export type DecisionSummary = {
@@ -16,18 +15,6 @@ export type DecisionSummary = {
   pendingApprovers: string[];
   /** The decision to follow today: itself, or the last one that replaced it. */
   currentNumber: number;
-};
-
-export type TimelineEntry = {
-  number: number;
-  title: string;
-  choice: string | null;
-  status: Status;
-  date: string;
-  precision: 'day' | 'month';
-  dateIsRecorded: boolean;
-  until: string | null;
-  replacedBy: number | null;
 };
 
 /** Summaries in the order of the given numbers. */
@@ -165,47 +152,6 @@ export async function myQueue(db: Db, personId: number): Promise<Queue> {
     rationale: await summaries(db, rationale),
     retire: await retireQueue(db, personId),
   };
-}
-
-export async function featureTimeline(db: Db, featureId: number): Promise<TimelineEntry[]> {
-  const rows = await db
-    .select({ d: decisions, r: revisions })
-    .from(decisions)
-    .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
-    .where(eq(decisions.featureId, featureId));
-  const ends = await db
-    .select({ old: retirements.decisionId, d: decisions, r: revisions })
-    .from(retirements)
-    .innerJoin(decisions, eq(decisions.id, retirements.successorId))
-    .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
-    .where(
-      and(
-        eq(retirements.status, 'approved'),
-        inArray(decisions.status, ['in_force', 'superseded', 'revoked']),
-        inArray(
-          retirements.decisionId,
-          rows.map((r) => r.d.id),
-        ),
-      ),
-    );
-  const endOf = new Map(ends.map((e) => [e.old, e]));
-  const until = (d: Dated['d']) => {
-    const end = endOf.get(d.id);
-    return end ? dateOf(end) : (d.endedAt?.toISOString().slice(0, 10) ?? null);
-  };
-  return rows
-    .map(({ d, r }) => ({
-      number: d.id,
-      title: r.title,
-      choice: r.choice,
-      status: d.status,
-      date: dateOf({ d, r }),
-      precision: r.decidedOn ? (r.decidedPrecision ?? 'day') : ('day' as const),
-      dateIsRecorded: r.decidedOn === null,
-      until: until(d),
-      replacedBy: endOf.get(d.id)?.d.id ?? null,
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number);
 }
 
 /** Reasons missing in decisions that are not already there to approve. */

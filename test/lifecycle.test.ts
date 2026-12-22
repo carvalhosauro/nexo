@@ -2,10 +2,11 @@ import { beforeAll, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../src/db/client';
 import { auditLog, responses } from '../src/db/schema';
-import { featureTimeline, myQueue } from '../src/decisions/lists';
+import { myQueue } from '../src/decisions/lists';
 import { getDecision } from '../src/decisions/read';
 import { redactRevision } from '../src/decisions/redact';
 import { acknowledge, approve, contest } from '../src/decisions/respond';
+import { featureTimeline } from '../src/decisions/timeline';
 import {
   completeRationale,
   createDecision,
@@ -286,7 +287,7 @@ test('timeline uses the decision date and flags when it is missing', async () =>
     title: 'Março',
     decidedOn: { date: '2026-03-01', precision: 'month' },
   });
-  const line = await featureTimeline(db, f.id);
+  const line = await featureTimeline(db, f.id, 'UTC');
   expect(line.map((e) => [e.title, e.dateIsRecorded])).toEqual([
     ['Março', false],
     ['Sem data', true],
