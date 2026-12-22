@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import pkg from '../../package.json';
+import { version } from '../../package.json';
 import { draftSchema } from '../decisions/draft';
 import type { DecisionSummary, DecisionView } from '../decisions/read';
 import type { Saved } from '../decisions/write';
@@ -96,7 +96,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
 
 export function createMcp(api: Api): McpServer {
   const server = new McpServer(
-    { name: 'decision-tracker', version: pkg.version },
+    { name: 'decision-tracker', version: version },
     { instructions: `${RULES}\n\n${FLOW}` },
   );
 

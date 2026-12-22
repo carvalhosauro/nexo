@@ -1,10 +1,10 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import pkg from '../../package.json';
+import { version } from '../../package.json';
 import { createApi } from './api-client';
 import { credentialsPath, fileStore } from './credentials';
 import { createMcp } from './mcp';
 
-const HELP = `decisions ${pkg.version}
+const HELP = `decisions ${version}
 
   decisions login <url>   conecta este computador ao servidor
   decisions logout        encerra a sessão deste computador
@@ -46,7 +46,7 @@ try {
       break;
     }
     case '--version':
-      console.log(pkg.version);
+      console.log(version);
       break;
     default:
       console.log(HELP);
