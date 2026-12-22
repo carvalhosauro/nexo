@@ -1,8 +1,9 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
-import { decisions, participants, responses } from '../db/schema';
+import { decisions, participants, responses, retirements } from '../db/schema';
 import { parse, reasonSchema } from './draft';
+import { retire, retirementFor } from './retire';
 import { type Actor, DomainError, type Status } from './types';
 import { approverIdsOf, type DecisionRow, lock } from './write';
 
@@ -37,6 +38,8 @@ export async function settle(tx: Db, actor: Actor, number: number): Promise<Stat
       ),
     );
   if (approved.length < ids.length) return row.status;
+  const request = row.status === 'awaiting' ? await retirementFor(tx, number) : undefined;
+  if (request && request.status !== 'approved') return row.status;
   await tx
     .update(decisions)
     .set({
@@ -46,6 +49,7 @@ export async function settle(tx: Db, actor: Actor, number: number): Promise<Stat
       approvedAt: row.approvedAt ?? new Date(),
     })
     .where(eq(decisions.id, number));
+  if (request) await retire(tx, request.decisionId, 'superseded', number);
   await audit(tx, actor, 'in_force', 'decision', number, { revision: revisionId });
   return 'in_force';
 }
@@ -71,6 +75,18 @@ async function assertAsked(tx: Db, actor: Actor, row: DecisionRow, revisionId: n
     throw new DomainError('stale', 'O texto mudou. Abra a versão atual.');
   }
   return waiting;
+}
+
+/** Approving the new decision also releases the old one when the person approved both. */
+async function releaseIfOwn(tx: Db, actor: Actor, number: number): Promise<void> {
+  const request = await retirementFor(tx, number);
+  if (request?.status !== 'pending') return;
+  if (!(await approverIdsOf(tx, request.decisionId)).includes(actor.personId)) return;
+  await tx
+    .update(retirements)
+    .set({ status: 'approved', resolvedBy: actor.personId, resolvedAt: new Date() })
+    .where(eq(retirements.id, request.id));
+  await audit(tx, actor, 'release', 'decision', request.decisionId, { verdict: 'approve' });
 }
 
 export async function approve(
@@ -100,6 +116,7 @@ export async function approve(
     }
     await respond(tx, actor, revisionId, 'approve');
     await audit(tx, actor, 'approve', 'decision', number, { revision: revisionId });
+    await releaseIfOwn(tx, actor, number);
     return { status: await settle(tx, actor, number) };
   });
 }

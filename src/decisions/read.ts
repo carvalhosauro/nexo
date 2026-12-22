@@ -3,12 +3,14 @@ import type { Db } from '../db/client';
 import {
   approvers,
   areas,
+  decisionLinks,
   decisions,
   externalLinks,
   features,
   participants,
   people,
   responses,
+  retirements,
   revisions,
 } from '../db/schema';
 import {
@@ -67,6 +69,39 @@ export type DecisionView = {
   pendingApprovers: PersonRef[];
   participants: { person: PersonRef; seenRevision: number | null }[];
   links: { kind: LinkKind; url: string }[];
+  related: RelatedView[];
+  /** The decision this one replaces or asks to replace. */
+  replaces: ReplacesView | null;
+  /** The decision that took this one's place. */
+  replacedBy: { number: number; title: string; date: string; approvedAt: Date | null } | null;
+  requests: RequestView[];
+  revocation: { reason: string | null; requestedBy: PersonRef; at: Date | null } | null;
+};
+
+export type RelatedView = {
+  kind: 'depends_on' | 'conflicts_with';
+  direction: 'out' | 'in';
+  number: number;
+  title: string;
+  status: Status;
+};
+
+export type ReplacesView = {
+  retirementId: number;
+  number: number;
+  title: string;
+  choice: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  reason: string | null;
+};
+
+/** A pending request to retire this decision. */
+export type RequestView = {
+  retirementId: number;
+  kind: 'supersede' | 'revoke';
+  reason: string | null;
+  requestedBy: PersonRef;
+  successor: number | null;
 };
 
 export type DecisionSummary = {
@@ -89,6 +124,8 @@ export type TimelineEntry = {
   date: string;
   precision: 'day' | 'month';
   dateIsRecorded: boolean;
+  until: string | null;
+  replacedBy: number | null;
 };
 
 export async function getDecision(db: Db, number: number): Promise<DecisionView> {
@@ -100,23 +137,53 @@ export async function getDecision(db: Db, number: number): Promise<DecisionView>
     .where(eq(decisions.id, number));
   if (!row) throw new DomainError('not_found', `D-${number} não existe`);
 
-  const [revs, answers, approverRows, participantRows, links] = await Promise.all([
-    db.select().from(revisions).where(eq(revisions.decisionId, number)).orderBy(desc(revisions.n)),
-    db
-      .select({ r: responses })
-      .from(responses)
-      .innerJoin(revisions, eq(revisions.id, responses.revisionId))
-      .where(eq(revisions.decisionId, number))
-      .orderBy(asc(responses.id)),
-    db.select().from(approvers).where(eq(approvers.decisionId, number)),
-    db.select().from(participants).where(eq(participants.decisionId, number)),
-    db.select().from(externalLinks).where(eq(externalLinks.decisionId, number)),
-  ]);
+  const [revs, answers, approverRows, participantRows, links, retires, related] = await Promise.all(
+    [
+      db
+        .select()
+        .from(revisions)
+        .where(eq(revisions.decisionId, number))
+        .orderBy(desc(revisions.n)),
+      db
+        .select({ r: responses })
+        .from(responses)
+        .innerJoin(revisions, eq(revisions.id, responses.revisionId))
+        .where(eq(revisions.decisionId, number))
+        .orderBy(asc(responses.id)),
+      db.select().from(approvers).where(eq(approvers.decisionId, number)),
+      db.select().from(participants).where(eq(participants.decisionId, number)),
+      db.select().from(externalLinks).where(eq(externalLinks.decisionId, number)),
+      db
+        .select()
+        .from(retirements)
+        .where(or(eq(retirements.decisionId, number), eq(retirements.successorId, number))),
+      db
+        .select()
+        .from(decisionLinks)
+        .where(or(eq(decisionLinks.fromId, number), eq(decisionLinks.toId, number))),
+    ],
+  );
+  const others = new Map(
+    (
+      await db
+        .select({ d: decisions, r: revisions })
+        .from(decisions)
+        .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
+        .where(
+          inArray(decisions.id, [
+            number,
+            ...retires.flatMap((r) => [r.decisionId, r.successorId ?? r.decisionId]),
+            ...related.flatMap((l) => [l.fromId, l.toId]),
+          ]),
+        )
+    ).map((o) => [o.d.id, o]),
+  );
 
   const personIds = new Set([
     row.d.recordedBy,
     ...revs.flatMap((r) => [r.author, r.decidedByPerson ?? r.author]),
     ...answers.map((a) => a.r.personId),
+    ...retires.map((r) => r.requestedBy),
     ...[...approverRows, ...participantRows].map((a) => a.personId),
   ]);
   const names = new Map(
@@ -198,6 +265,65 @@ export async function getDecision(db: Db, number: number): Promise<DecisionView>
           ?.n ?? null,
     })),
     links: links.map(({ kind, url }) => ({ kind, url })),
+    related: related.flatMap((l) => {
+      const direction = l.fromId === number ? 'out' : 'in';
+      const other = others.get(direction === 'out' ? l.toId : l.fromId);
+      if (!other) return [];
+      const { d, r } = other;
+      return [{ kind: l.kind, direction, number: d.id, title: r.title, status: d.status }];
+    }),
+    ...retirementViews(number, retires, others, ref),
+  };
+}
+
+type Other = { d: typeof decisions.$inferSelect; r: typeof revisions.$inferSelect };
+
+const dateOf = ({ d, r }: Other) => r.decidedOn ?? d.createdAt.toISOString().slice(0, 10);
+
+function retirementViews(
+  number: number,
+  retires: (typeof retirements.$inferSelect)[],
+  others: Map<number, Other>,
+  ref: (id: number) => PersonRef,
+): Pick<DecisionView, 'replaces' | 'replacedBy' | 'requests' | 'revocation'> {
+  const own = retires.find((r) => r.successorId === number);
+  const old = own && others.get(own.decisionId);
+  const about = retires.filter((r) => r.decisionId === number);
+  const ended = others.get(number)?.d.endedAt ? about.find((r) => r.status === 'approved') : null;
+  const successor = ended?.successorId ? others.get(ended.successorId) : undefined;
+  return {
+    replaces:
+      own && old
+        ? {
+            retirementId: own.id,
+            number: old.d.id,
+            title: old.r.title,
+            choice: old.r.choice,
+            status: own.status,
+            reason: own.resolvedReason,
+          }
+        : null,
+    replacedBy: successor
+      ? {
+          number: successor.d.id,
+          title: successor.r.title,
+          date: dateOf(successor),
+          approvedAt: successor.d.approvedAt,
+        }
+      : null,
+    requests: about
+      .filter((r) => r.status === 'pending')
+      .map((r) => ({
+        retirementId: r.id,
+        kind: r.kind,
+        reason: r.reason,
+        requestedBy: ref(r.requestedBy),
+        successor: r.successorId,
+      })),
+    revocation:
+      ended?.kind === 'revoke'
+        ? { reason: ended.reason, requestedBy: ref(ended.requestedBy), at: ended.resolvedAt }
+        : null,
   };
 }
 
@@ -233,7 +359,47 @@ export type Queue = {
   approve: DecisionSummary[];
   acknowledge: DecisionSummary[];
   rationale: DecisionSummary[];
+  retire: RetireItem[];
 };
+
+export type RetireItem = {
+  retirementId: number;
+  decision: DecisionSummary;
+  successor: DecisionSummary | null;
+  reason: string | null;
+};
+
+/**
+ * Requests to retire a decision this person approved. Someone who also approves the new one
+ * answers there, once. Admins see the requests nobody active can answer.
+ */
+async function retireQueue(db: Db, personId: number): Promise<RetireItem[]> {
+  const rows = await db.execute<{ id: number; old: number; next: number | null; reason: string }>(
+    sql`select t.id, t.decision_id as old, t.successor_id as next, t.reason
+      from retirements t left join decisions s on s.id = t.successor_id
+      where t.status = 'pending' and (s.id is null or s.status = 'awaiting')
+        and not exists (select 1 from approvers a
+          where a.decision_id = t.successor_id and a.person_id = ${personId})
+        and (exists (select 1 from approvers a
+            where a.decision_id = t.decision_id and a.person_id = ${personId})
+          or (exists (select 1 from people p where p.id = ${personId} and p.role = 'admin')
+            and not exists (select 1 from approvers a join people p on p.id = a.person_id
+              where a.decision_id = t.decision_id and p.active)))
+      order by t.id`,
+  );
+  const found = new Map(
+    (await summaries(db, [...new Set(rows.flatMap((r) => [r.old, r.next ?? r.old]))])).map((s) => [
+      s.number,
+      s,
+    ]),
+  );
+  return rows.flatMap((r) => {
+    const decision = found.get(r.old);
+    if (!decision) return [];
+    const successor = (r.next && found.get(r.next)) || null;
+    return [{ retirementId: r.id, decision, successor, reason: r.reason }];
+  });
+}
 
 export async function myQueue(db: Db, personId: number): Promise<Queue> {
   const isApprover = sql`exists (select 1 from approvers a
@@ -285,6 +451,7 @@ export async function myQueue(db: Db, personId: number): Promise<Queue> {
     approve: await summaries(db, approve),
     acknowledge: await summaries(db, acknowledge),
     rationale: await summaries(db, rationale),
+    retire: await retireQueue(db, personId),
   };
 }
 
@@ -294,15 +461,37 @@ export async function featureTimeline(db: Db, featureId: number): Promise<Timeli
     .from(decisions)
     .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
     .where(eq(decisions.featureId, featureId));
+  const ends = await db
+    .select({ old: retirements.decisionId, d: decisions, r: revisions })
+    .from(retirements)
+    .innerJoin(decisions, eq(decisions.id, retirements.successorId))
+    .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
+    .where(
+      and(
+        eq(retirements.status, 'approved'),
+        inArray(decisions.status, ['in_force', 'superseded', 'revoked']),
+        inArray(
+          retirements.decisionId,
+          rows.map((r) => r.d.id),
+        ),
+      ),
+    );
+  const endOf = new Map(ends.map((e) => [e.old, e]));
+  const until = (d: Other['d']) => {
+    const end = endOf.get(d.id);
+    return end ? dateOf(end) : (d.endedAt?.toISOString().slice(0, 10) ?? null);
+  };
   return rows
     .map(({ d, r }) => ({
       number: d.id,
       title: r.title,
       choice: r.choice,
       status: d.status,
-      date: r.decidedOn ?? d.createdAt.toISOString().slice(0, 10),
+      date: dateOf({ d, r }),
       precision: r.decidedOn ? (r.decidedPrecision ?? 'day') : ('day' as const),
       dateIsRecorded: r.decidedOn === null,
+      until: until(d),
+      replacedBy: endOf.get(d.id)?.d.id ?? null,
     }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.number - b.number);
 }

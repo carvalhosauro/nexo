@@ -22,14 +22,22 @@ import {
   reasonSchema,
 } from './draft';
 import { settle } from './respond';
+import { reopenRequest } from './retire';
 import { type Actor, DomainError, type Status } from './types';
+
+const WRITE_LOCK = 7_263_001;
 
 export type DecisionRow = typeof decisions.$inferSelect;
 export type RevisionRow = typeof revisions.$inferSelect;
 export type Saved = { number: number; revisionId: number; status: Status };
 
-/** Locks the decision for the rest of the transaction. */
+/**
+ * Locks the decision for the rest of the transaction. All decision writes take turns on one
+ * advisory lock: replacing touches the old decision, its rivals and its dependents, and writes
+ * are rare enough that ordering row locks would not pay off.
+ */
 export async function lock(tx: Db, number: number): Promise<DecisionRow> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${WRITE_LOCK})`);
   const [row] = await tx.select().from(decisions).where(eq(decisions.id, number)).for('update');
   if (!row) throw new DomainError('not_found', `D-${number} não existe`);
   return row;
@@ -229,6 +237,7 @@ export async function reviseDecision(
       .where(eq(decisions.id, number));
     await replaceParticipants(tx, number, input.participantIds);
     await replaceLinks(tx, number, input.links);
+    await reopenRequest(tx, number);
     await audit(tx, actor, 'revise', 'decision', number, { revision: rev.id, status });
     return { number, revisionId: rev.id, status };
   });
@@ -265,6 +274,7 @@ export async function completeRationale(
         row.status === 'in_force' ? { proposedRevisionId: rev.id } : { currentRevisionId: rev.id },
       )
       .where(eq(decisions.id, number));
+    if (row.status !== 'in_force') await reopenRequest(tx, number);
     await audit(tx, actor, 'rationale', 'decision', number, { revision: rev.id });
     return { revisionId: rev.id };
   });
