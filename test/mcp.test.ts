@@ -12,8 +12,9 @@ import { fileStore } from '../src/cli/credentials';
 import { createMcp } from '../src/cli/mcp';
 import type { Db } from '../src/db/client';
 import { decisions, sessions } from '../src/db/schema';
+import { approve } from '../src/decisions/respond';
 import { BASE, testApp, webClient } from './http-support';
-import { draft, makeFeature, makePerson, testDb } from './support';
+import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
 
 let db: Db;
 let app: Hono;
@@ -251,6 +252,22 @@ test('save_decision tells the agent to ask before repeating a card', async () =>
   expect(data(second.text).number).toBeGreaterThan(first.number);
 });
 
+test('supersede_decision asks before repeating a card too', async () => {
+  const { call } = await agent();
+  const url = 'https://linear.app/acme/issue/MCP-8';
+  const sources = [{ kind: 'card', url, excerpt: 'Agora são dois cupons' }];
+  const base = draft({ featureId, title: 'Dois cupons', approverIds: [ana.id] });
+  const args = { ...base, sources, ...confirmed };
+  const kept = data((await call('save_decision', args)).text);
+  const old = data((await call('save_decision', { ...args, sources: [] })).text);
+  await approve(db, actorOf(ana), old.number, old.revisionId);
+  const told = await call('supersede_decision', { ...args, replaces: old.number });
+  expect(told.isError).toBe(true);
+  expect(told.text).toContain(`já está na D-${kept.number}`);
+  const sure = { ...args, replaces: old.number, not_duplicate: true };
+  expect(data((await call('supersede_decision', sure)).text).number).toBeGreaterThan(old.number);
+});
+
 test('the import prompt carries the rules that keep it honest', async () => {
   const { client } = await agent();
   const textOf = async (args: Record<string, string>) => {
@@ -264,6 +281,7 @@ test('the import prompt carries the rules that keep it honest', async () => {
     'no máximo 10',
     'não é escolha',
     'not_duplicate',
+    'save_decision ou supersede_decision disser',
     'Nunca invente o porquê',
   ])
     expect(text).toContain(part);

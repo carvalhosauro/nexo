@@ -213,3 +213,21 @@ test('ABC-1 is not ABC-12', async () => {
   expect((await saveCard('https://linear.app/acme/issue/NUM-12')).status).toBe(201);
   expect((await saveCard('https://linear.app/acme/issue/NUM-1')).status).toBe(201);
 });
+
+test('a card is not brought in twice by replacing the same decision again', async () => {
+  const url = 'https://linear.app/acme/issue/SUP-1';
+  const old = (await saveCard(`${url}/antigo`, { approverIds: [ana.id] })).body;
+  await approve(db, actorOf(ana), old.number, old.revisionId);
+  const replace = (extra = {}) =>
+    call('POST', `/decisions/${old.number}/supersede`, {
+      ...draft({ featureId, ...card(`${url}/novo`) }),
+      ...extra,
+    });
+  // Citing the card of the decision being replaced is expected.
+  const next = await replace();
+  expect(next.status).toBe(201);
+  const again = await replace();
+  expect(again.status).toBe(200);
+  expect(again.body.already).toMatchObject([{ number: next.body.number }]);
+  expect((await replace({ confirmedRepeat: true })).status).toBe(201);
+});

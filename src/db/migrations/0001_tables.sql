@@ -77,7 +77,6 @@ CREATE TABLE "features" (
 	"area_id" integer NOT NULL,
 	"name" text NOT NULL,
 	"merged_into" integer,
-	"consulted_on" date,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

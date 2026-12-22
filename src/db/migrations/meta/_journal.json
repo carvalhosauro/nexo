@@ -12,15 +12,22 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1797979497103,
+      "when": 1797965518336,
       "tag": "0001_tables",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1797979497482,
+      "when": 1797965518719,
       "tag": "0002_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797980466836,
+      "tag": "0003_consulted_on",
       "breakpoints": true
     }
   ]

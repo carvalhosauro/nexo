@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { dayOf } from '../src/dates';
 import type { Db } from '../src/db/client';
-import { retirements } from '../src/db/schema';
+import { decisions, retirements } from '../src/db/schema';
 import { linkDecisions } from '../src/decisions/links';
 import { approve } from '../src/decisions/respond';
 import { proposeRevocation } from '../src/decisions/retire';
@@ -156,6 +156,8 @@ test('the features page tells a feature in use without decisions from a quiet on
   const [used, quiet] = [await makeFeature(db), await makeFeature(db)];
   const old = { decidedOn: { date: '2024-05-01', precision: 'day' as const } };
   for (const f of [used, quiet]) await inForce(f.id, old);
+  const before = { createdAt: new Date(Date.now() - 2 * 86_400_000) };
+  await db.update(decisions).set(before).where(eq(decisions.featureId, used.id));
   await markConsulted(db, used.id, dayOf(new Date(), 'UTC'));
   const page = main(await html(member, '/features'));
   const row = (id: number) => page.split('<li').find((li) => li.includes(`/f/${id}"`));
@@ -181,6 +183,21 @@ test('everything on the map is also in text', async () => {
   expect(summary).toMatch(/Depende de[\s\S]*Taxa/);
   expect(summary).toContain(`href="/f/${f.id}"`);
   expect(page).toContain('Só aparecem features cadastradas');
+});
+
+test('a feature that only waits for an approval is not called complete', async () => {
+  const fresh = await testDb();
+  const app = testApp(fresh);
+  const bia = await makePerson(fresh, { name: 'Bia' });
+  const f = await makeFeature(fresh, { name: 'Troco' });
+  const asked = draft({ featureId: f.id, approverIds: [bia.id] });
+  const d = await createDecision(fresh, actorOf(bia), asked);
+  const page = await (await (await webClient(app, fresh, bia.id)).get('/features/map')).text();
+  const list = page.slice(page.indexOf('<main'), page.indexOf('<details class="map-box"'));
+  expect(list).not.toContain('Nada pendente');
+  expect(list).toContain('Aguardando aprovação');
+  expect(list).toContain(`href="/d/${d.number}"`);
+  expect(list).toContain('falta: Bia');
 });
 
 test('a hostile or long name is cut in the drawing and whole in the summary', async () => {

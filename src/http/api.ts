@@ -25,6 +25,24 @@ type Vars = { Variables: { actor: Actor; person: Person; token: string } };
 const id = z.coerce.number().int().positive().max(2_147_483_647);
 /** `confirmedRepeat`: the person knows a card of this decision already has another one. */
 const newDecision = draftSchema.extend({ confirmedRepeat: z.boolean().default(false) });
+
+/** Records it, unless one of its cards already has a decision other than the ones it replaces. */
+function unlessRepeated<T>(
+  db: Db,
+  input: z.infer<typeof newDecision>,
+  replaces: number | null,
+  run: (tx: Db) => Promise<T>,
+) {
+  return db.transaction(async (tx) => {
+    // Without taking turns, two agents importing one card at once would both record it.
+    await takeTurn(tx);
+    const found = input.confirmedRepeat ? [] : await decisionsFromCards(tx, input);
+    const already = found.filter(
+      (d) => replaces === null || (d.number !== replaces && d.status !== 'superseded'),
+    );
+    return already.length ? { already } : run(tx);
+  });
+}
 const base = z.object({ baseRevisionId: id });
 const status = z.enum(['open', 'awaiting', 'contested', 'in_force', 'superseded', 'revoked']);
 const searchSchema = z.object({
@@ -158,12 +176,7 @@ export function apiRoutes({ db, env, embedder }: Deps): Hono<Vars> {
   app.post('/decisions', async (c) => {
     const input = parse(newDecision, await json(c));
     const result = await once(c, db, input, (db) =>
-      db.transaction(async (tx) => {
-        // Without taking turns, two agents importing one card at once would both record it.
-        await takeTurn(tx);
-        const already = input.confirmedRepeat ? [] : await decisionsFromCards(tx, input);
-        return already.length ? { already } : createDecision(tx, c.get('actor'), input);
-      }),
+      unlessRepeated(db, input, null, (tx) => createDecision(tx, c.get('actor'), input)),
     );
     if ('already' in result) return c.json({ already: result.already.map(withUrl) });
     return c.json(withUrl(result), 201);
@@ -183,9 +196,12 @@ export function apiRoutes({ db, env, embedder }: Deps): Hono<Vars> {
   });
   app.post('/decisions/:n/supersede', async (c) => {
     const n = number(c);
-    const input = parse(draftSchema, await json(c));
-    const run = (tx: Db) => supersede(tx, c.get('actor'), n, input);
-    return c.json(withUrl(await once(c, db, input, run)), 201);
+    const input = parse(newDecision, await json(c));
+    const result = await once(c, db, input, (db) =>
+      unlessRepeated(db, input, n, (tx) => supersede(tx, c.get('actor'), n, input)),
+    );
+    if ('already' in result) return c.json({ already: result.already.map(withUrl) });
+    return c.json(withUrl(result), 201);
   });
   app.post('/decisions/:n/revocation', async (c) => {
     const n = number(c);

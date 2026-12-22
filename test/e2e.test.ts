@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { eq } from 'drizzle-orm';
 import type { Hono } from 'hono';
 import { createSession } from '../src/auth/sessions';
 import { createApi } from '../src/cli/api-client';
@@ -12,6 +13,7 @@ import { fileStore } from '../src/cli/credentials';
 import { createMcp } from '../src/cli/mcp';
 import { dayOf, monthsBefore } from '../src/dates';
 import type { Db } from '../src/db/client';
+import { decisions } from '../src/db/schema';
 import { getDecision } from '../src/decisions/read';
 import { BASE, testApp, webClient } from './http-support';
 import { makeFeature, makePerson, testDb } from './support';
@@ -102,8 +104,8 @@ test('from old minutes to a replaced decision, with its past intact', async () =
   expect((await asAna.post(`/retirements/${id}`, release)).status).toBe(302);
 
   expect((await getDecision(db, first)).status).toBe('superseded');
-  const { decisions } = await call('search_decisions', { q: 'cupom cashback' });
-  expect(decisions.map((r: { number: number }) => r.number)).toEqual([second, first]);
+  const found = await call('search_decisions', { q: 'cupom cashback' });
+  expect(found.decisions.map((r: { number: number }) => r.number)).toEqual([second, first]);
   const timeline = await (await asAna.get(`/f/${featureId}`)).text();
   expect(timeline).toContain('12 de mar. de 2026');
   expect(timeline).toContain('Cupom acumula com cashback');
@@ -149,6 +151,8 @@ test('from an imported card to the map', async () => {
   // Nothing new for eight months. Then an agent reads it, so it is in use after all.
   expect(await main('/features/map')).toContain('Cupom: Registrada, Parada');
   expect(await missing()).not.toContain('Cupom');
+  const imported = { createdAt: new Date(Date.now() - 2 * 86_400_000) };
+  await db.update(decisions).set(imported).where(eq(decisions.id, number));
   await (await agentOf(app, db, robo.id))('find_related', {
     text: 'cupom',
     featureId: cupom.id,

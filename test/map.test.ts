@@ -32,7 +32,7 @@ test('what is missing starts with work that records nothing', () => {
   const empty = { health: 'empty' as const, decisions: 0, inForce: 0, lastDecision: null };
   const list = [
     covered(empty),
-    covered({ gaps: [gap('no_rationale'), gap('open')] }),
+    covered({ gaps: [gap('no_rationale'), gap('open'), gap('asked')] }),
     covered({ gaps: [gap('contested'), gap('waiting')] }),
     covered({ gaps: [gap('conflict')] }),
     covered({ ...empty, activity: 'unrecorded' }),
@@ -45,6 +45,7 @@ test('what is missing starts with work that records nothing', () => {
     'waiting',
     'no_rationale',
     'open',
+    'asked',
     'empty',
   ]);
 });

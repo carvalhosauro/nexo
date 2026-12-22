@@ -49,8 +49,8 @@ Leia a descrição **e os comentários** de cada card. A decisão final costuma 
 2. Mostre o texto completo de cada uma. A pessoa pode aceitar algumas e recusar outras.
 3. Procure decisões que já existem com `find_related`. Se o card muda uma decisão vigente, use
    `supersede_decision`.
-4. Grave as confirmadas com `save_decision`. Se a ferramenta disser que o card já está em outra
-   decisão, mostre a que existe e pergunte. Só repita com `not_duplicate` se a pessoa disser que é
+4. Grave as demais confirmadas com `save_decision`. Se uma das duas ferramentas disser que o card já
+   está em outra decisão, mostre a que existe e pergunte. Só repita com `not_duplicate` se a pessoa disser que é
    outra decisão.
 
 ## 5. Fechar

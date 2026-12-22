@@ -1,0 +1,1 @@
+ALTER TABLE "features" ADD COLUMN "consulted_on" date;

@@ -10,13 +10,19 @@ import { reply, untrusted } from './mcp-text';
 type Recorded = Saved & { url: string };
 type Existing = { number: number; title: string; status: Status; url: string };
 
+const notDuplicate = z
+  .boolean()
+  .default(false)
+  .describe(
+    'true somente depois que a pessoa viu a decisão que já cita o mesmo card e confirmou que esta é outra.',
+  );
+
 /** Tools that change something. Each one needs the person's confirmation. */
 export function registerWriting(server: McpServer, api: Api, calls: Calls): void {
   const { write, save } = calls;
 
   /** Records a new decision, unless another one already cites the same card. */
-  async function record(body: object, confirmedRepeat: boolean) {
-    const path = '/decisions';
+  async function record(path: string, body: object, confirmedRepeat: boolean) {
     const answer = await api.call<Recorded | { already: Existing[] }>('POST', path, {
       ...body,
       confirmedRepeat,
@@ -57,19 +63,14 @@ export function registerWriting(server: McpServer, api: Api, calls: Calls): void
         ...draftShape,
         number: z.number().int().positive().optional(),
         baseRevisionId: z.number().int().positive().optional(),
-        not_duplicate: z
-          .boolean()
-          .default(false)
-          .describe(
-            'true somente depois que a pessoa viu a decisão que já cita o mesmo card e confirmou que esta é outra.',
-          ),
+        not_duplicate: notDuplicate,
         ...confirmation,
       },
     },
     ({ number, baseRevisionId, not_duplicate, confirmed_by_user, ...args }) =>
       write({ confirmed_by_user }, () =>
         save(args, async (body) => {
-          if (number === undefined) return record(body, not_duplicate);
+          if (number === undefined) return record('/decisions', body, not_duplicate);
           if (baseRevisionId === undefined) {
             throw new ApiError('Para corrigir, envie também baseRevisionId, de get_decision.');
           }
@@ -97,12 +98,13 @@ export function registerWriting(server: McpServer, api: Api, calls: Calls): void
       inputSchema: {
         replaces: z.number().int().positive().describe('Número da decisão vigente.'),
         ...draftShape,
+        not_duplicate: notDuplicate,
         ...confirmation,
       },
     },
-    ({ replaces, confirmed_by_user, ...args }) =>
+    ({ replaces, not_duplicate, confirmed_by_user, ...args }) =>
       write({ confirmed_by_user }, () =>
-        save(args, (body) => api.call('POST', `/decisions/${replaces}/supersede`, body)),
+        save(args, (body) => record(`/decisions/${replaces}/supersede`, body, not_duplicate)),
       ),
   );
 

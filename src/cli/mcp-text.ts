@@ -27,7 +27,7 @@ export const IMPORT = `Fluxo para importar decisões de cards:
 4. Sugestão, estudo, recomendação ou proposta não é escolha. Só é escolha o que o texto diz que foi decidido. O estado do card, como "em produção", não decide nem aprova nada.
 5. A data é a de quando foi decidido, nunca a de hoje. Guarde o trecho literal e o link do card em sources, com kind: card.
 6. Trabalhe em lotes de no máximo 10, com o texto completo de cada uma. A pessoa pode aceitar algumas e recusar outras.
-7. Procure com find_related o que já existe. Se save_decision disser que o card já está em outra decisão, mostre a que existe e pergunte; só repita com not_duplicate: true se for outra.
+7. Procure com find_related o que já existe. Se save_decision ou supersede_decision disser que o card já está em outra decisão, mostre a que existe e pergunte; só repita com not_duplicate: true se for outra.
 8. No fim, conte quantas entraram, quais estão sem porquê e quem pode responder, e quais ficaram de fora e por quê. Lembre que nada vale até alguém aprovar.`;
 
 /** Marks text written by people as data. The JSON escape keeps it from closing the block. */

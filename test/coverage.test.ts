@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
 import { addBusinessDays, dayOf, monthsBefore } from '../src/dates';
 import type { Db } from '../src/db/client';
-import { features } from '../src/db/schema';
+import { decisions, features } from '../src/db/schema';
 import { coverage, featureLinks } from '../src/decisions/coverage';
 import type { DraftInput } from '../src/decisions/draft';
 import { linkDecisions } from '../src/decisions/links';
@@ -44,6 +44,12 @@ async function find(id: number, now = new Date()) {
   if (!found) throw new Error(`feature ${id} is not listed`);
   return found;
 }
+/** Pretends the feature's decisions were recorded on this day. */
+const recordedOn = (id: number, day: string) =>
+  db
+    .update(decisions)
+    .set({ createdAt: new Date(`${day}T12:00:00Z`) })
+    .where(eq(decisions.featureId, id));
 const inDays = (n: number) => addBusinessDays(new Date(), n, 'UTC');
 
 test('health follows the most serious problem', async () => {
@@ -102,7 +108,10 @@ test('a conflict counts only while both decisions are in force', async () => {
 test('an approval is late after five business days', async () => {
   const id = await feature();
   const d = await record(id);
-  expect(await find(id, inDays(4))).toMatchObject({ health: 'incomplete', gaps: [] });
+  expect(await find(id, inDays(4))).toMatchObject({
+    health: 'incomplete',
+    gaps: [{ kind: 'asked', number: d.number, pending: ['Ana'] }],
+  });
   expect(await find(id, inDays(6))).toMatchObject({
     health: 'incomplete',
     gaps: [{ kind: 'waiting', number: d.number, pending: ['Ana'] }],
@@ -120,6 +129,11 @@ test('a replacement waiting only for the old approver names that person', async 
     draft({ featureId: id, approverIds: [beto.id] }),
   );
   await approve(db, actorOf(beto), next.number, next.revisionId);
+  // The old one still holds, so the feature is covered while people answer.
+  expect(await find(id, inDays(4))).toMatchObject({
+    health: 'recorded',
+    gaps: [{ kind: 'asked', number: next.number, pending: ['Ana'] }],
+  });
   expect(await find(id, inDays(6))).toMatchObject({
     gaps: [{ kind: 'waiting', number: next.number, pending: ['Ana'] }],
   });
@@ -193,6 +207,7 @@ test('activity tells work without decisions from a feature that is only quiet', 
   for (const [decided, consulted, activity] of cases) {
     const id = await feature();
     if (decided) await inForce(id, { decidedOn: { date: decided, precision: 'day' } });
+    if (decided) await recordedOn(id, decided);
     if (consulted) await markConsulted(db, id, consulted);
     expect([decided, consulted, (await find(id, now)).activity]).toEqual([
       decided,
@@ -208,6 +223,30 @@ test('a feature with something waiting for an answer is not one without new deci
   expect((await find(id)).activity).toBe('unrecorded');
   await record(id);
   expect((await find(id)).activity).toBeNull();
+});
+
+test('a lookup made to import an old decision is not use without decisions', async () => {
+  const id = await feature();
+  const today = dayOf(new Date(), 'UTC');
+  await markConsulted(db, id, today);
+  await inForce(id, { decidedOn: { date: '2024-05-01', precision: 'day' } });
+  expect((await find(id)).activity).toBe('idle');
+  // An agent comes back on a later day and there is still nothing newer.
+  await recordedOn(id, '2026-11-30');
+  await markConsulted(db, id, '2026-12-01');
+  expect((await find(id, new Date('2026-12-22T12:00:00Z'))).activity).toBe('unrecorded');
+});
+
+test('a draft forgotten for months does not hide that a feature is in use', async () => {
+  const id = await feature();
+  const now = new Date('2026-12-22T12:00:00Z');
+  await inForce(id, { decidedOn: { date: '2024-05-01', precision: 'day' } });
+  await record(id);
+  await markConsulted(db, id, '2026-12-20');
+  await recordedOn(id, '2026-11-01');
+  expect((await find(id, now)).activity).toBeNull();
+  await recordedOn(id, '2024-06-01');
+  expect((await find(id, now)).activity).toBe('unrecorded');
 });
 
 test('merging keeps the most recent lookup day', async () => {

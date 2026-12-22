@@ -6,14 +6,14 @@ import type { Status } from './types';
 
 export type Health = 'disputed' | 'incomplete' | 'recorded' | 'empty';
 
-/** What a feature may lack, most serious first. */
-const GAPS = ['contested', 'conflict', 'waiting', 'no_rationale', 'open'] as const;
+/** What a feature may lack, most serious first. 'waiting' is a late answer, 'asked' one on time. */
+const GAPS = ['contested', 'conflict', 'waiting', 'no_rationale', 'open', 'asked'] as const;
 
 export type Gap = {
   kind: (typeof GAPS)[number];
   number: number;
   title: string;
-  /** Who still has to answer. Only for 'waiting'. */
+  /** Who still has to answer. Only for 'waiting' and 'asked'. */
   pending: string[];
 };
 
@@ -109,27 +109,29 @@ async function loadRequests(db: Db): Promise<Request[]> {
     from asked order by since`);
 }
 
-type Facts = { conflicts: Set<number>; late: Map<number, string[]> };
+type Facts = { conflicts: Set<number>; late: Map<number, string[]>; asked: Map<number, string[]> };
 
-function gapsOf(d: Row, { conflicts, late }: Facts): Gap[] {
+function gapsOf(d: Row, { conflicts, late, asked }: Facts): Gap[] {
   const found: Record<Gap['kind'], boolean> = {
     contested: d.status === 'contested',
     conflict: conflicts.has(d.number),
     waiting: late.has(d.number),
     no_rationale: d.status === 'in_force' && d.noRationale,
     open: d.status === 'open',
+    asked: d.status === 'awaiting' && !late.has(d.number),
   };
+  const who = { waiting: late, asked } as Partial<Record<Gap['kind'], Map<number, string[]>>>;
   return GAPS.filter((kind) => found[kind]).map((kind) => ({
     kind,
     number: d.number,
     title: d.title,
-    pending: kind === 'waiting' ? (late.get(d.number) ?? []) : [],
+    pending: who[kind]?.get(d.number) ?? [],
   }));
 }
 
 function healthOf(rows: Row[], gaps: Gap[]): Health {
   if (gaps.some((g) => g.kind === 'contested' || g.kind === 'conflict')) return 'disputed';
-  if (gaps.length > 0) return 'incomplete';
+  if (gaps.some((g) => g.kind !== 'asked')) return 'incomplete';
   if (rows.some((d) => d.status === 'in_force')) return 'recorded';
   return rows.some((d) => d.status === 'awaiting') ? 'incomplete' : 'empty';
 }
@@ -152,11 +154,15 @@ function activityOf(
   now: Date,
   timeZone: string,
 ): FeatureCoverage['activity'] {
-  // Something is already on its way, even if nobody approved it yet.
-  if (rows.some((d) => PENDING.includes(d.status))) return null;
-  if (last && last >= monthsBefore(dayOf(now, timeZone), QUIET_AFTER)) return null;
+  const quietSince = monthsBefore(dayOf(now, timeZone), QUIET_AFTER);
+  const recorded = (d: Row) => dayOf(d.createdAt, timeZone);
+  // Something new is already on its way, even if nobody approved it yet.
+  if (rows.some((d) => PENDING.includes(d.status) && recorded(d) >= quietSince)) return null;
+  if (last && last >= quietSince) return null;
   const recently = dayOf(new Date(now.getTime() - IN_USE_FOR * 86_400_000), timeZone);
-  if (consultedOn && consultedOn >= recently) return 'unrecorded';
+  // A lookup made while recording, as in an import, is not use without decisions.
+  const usedSince = consultedOn && rows.every((d) => recorded(d) < consultedOn);
+  if (usedSince && consultedOn >= recently) return 'unrecorded';
   return last ? 'idle' : null;
 }
 
@@ -180,11 +186,12 @@ export async function coverage(db: Db, now: Date, timeZone: string): Promise<Fea
     loadRequests(db),
   ]);
   const isLate = (r: Request) => addBusinessDays(new Date(r.since), LATE_AFTER, timeZone) < now;
+  const asked = new Map(requests.map((r) => [r.number, r.pending]));
   const late = new Map(requests.filter(isLate).map((r) => [r.number, r.pending]));
   return list.map(({ consultedOn, ...f }) => {
     const own = rows.filter((d) => d.featureId === f.id);
     const gaps = own
-      .flatMap((d) => gapsOf(d, { conflicts, late }))
+      .flatMap((d) => gapsOf(d, { conflicts, late, asked }))
       .sort((a, b) => GAPS.indexOf(a.kind) - GAPS.indexOf(b.kind));
     const lastDecision =
       own
