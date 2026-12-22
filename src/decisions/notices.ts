@@ -1,4 +1,5 @@
 import { and, eq, notInArray } from 'drizzle-orm';
+import { addBusinessDays } from '../dates';
 import type { Db } from '../db/client';
 import { approvers, decisions, notifications, participants, retirements } from '../db/schema';
 
@@ -13,20 +14,8 @@ type Notice = {
   about?: string;
 };
 
-const DAY = 86_400_000;
 const REMINDERS = [2, 5];
 const TIMEZONE = process.env.TIMEZONE || 'America/Sao_Paulo';
-
-/** Same time of day, n working days later. Holidays count as working days. */
-export function addBusinessDays(date: Date, n: number, timeZone: string): Date {
-  const weekday = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone });
-  let at = date;
-  for (let left = n; left > 0; ) {
-    at = new Date(at.getTime() + DAY);
-    if (!['Sat', 'Sun'].includes(weekday.format(at))) left -= 1;
-  }
-  return at;
-}
 
 /** Runs inside the transaction of the change, so a notice exists only if the change does. */
 async function enqueue(tx: Db, n: Notice): Promise<void> {

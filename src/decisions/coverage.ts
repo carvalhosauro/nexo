@@ -1,0 +1,171 @@
+import { asc, eq, isNull, sql } from 'drizzle-orm';
+import { addBusinessDays, dayOf } from '../dates';
+import type { Db } from '../db/client';
+import { areas, decisions, features, revisions } from '../db/schema';
+import type { Status } from './types';
+
+type Health = 'disputed' | 'incomplete' | 'recorded' | 'empty';
+
+/** What a feature may lack, most serious first. */
+const GAPS = ['contested', 'conflict', 'waiting', 'no_rationale', 'open'] as const;
+
+type Gap = {
+  kind: (typeof GAPS)[number];
+  number: number;
+  title: string;
+  /** Who still has to answer. Only for 'waiting'. */
+  pending: string[];
+};
+
+export type FeatureCoverage = {
+  id: number;
+  name: string;
+  areaId: number;
+  area: string;
+  /** Every decision, replaced ones included. */
+  decisions: number;
+  health: Health;
+  /** YYYY-MM-DD */
+  lastDecision: string | null;
+  gaps: Gap[];
+};
+
+/** An answer that takes longer than this many working days is late. */
+const LATE_AFTER = 5;
+
+type Row = {
+  number: number;
+  featureId: number;
+  status: Status;
+  title: string;
+  /** Missing, and nobody has suggested one yet. A hidden reason is not missing. */
+  noRationale: boolean;
+  decidedOn: string | null;
+  createdAt: Date;
+  endedAt: Date | null;
+};
+
+const loadDecisions = (db: Db): Promise<Row[]> =>
+  db
+    .select({
+      number: decisions.id,
+      featureId: decisions.featureId,
+      status: decisions.status,
+      title: revisions.title,
+      noRationale: sql<boolean>`${revisions.rationale} is null
+        and ${decisions.proposedRevisionId} is null
+        and not ${revisions.redactedFields} ? 'rationale'`,
+      decidedOn: revisions.decidedOn,
+      createdAt: decisions.createdAt,
+      endedAt: decisions.endedAt,
+    })
+    .from(decisions)
+    .innerJoin(revisions, eq(revisions.id, decisions.currentRevisionId))
+    .orderBy(asc(decisions.id));
+
+/** Decisions in force that conflict with another one in force. */
+async function loadConflicts(db: Db): Promise<Set<number>> {
+  const rows = await db.execute<{ a: number; b: number }>(sql`
+    select l.from_id as a, l.to_id as b from decision_links l
+    join decisions x on x.id = l.from_id and x.status = 'in_force'
+    join decisions y on y.id = l.to_id and y.status = 'in_force'
+    where l.kind = 'conflicts_with'`);
+  return new Set(rows.flatMap((r) => [r.a, r.b]));
+}
+
+type Request = { number: number; since: number; pending: string[] };
+
+/** Everything that waits for an answer: approvals, suggested reasons and requests to revoke. */
+async function loadRequests(db: Db): Promise<Request[]> {
+  return db.execute<Request>(sql`
+    with asked as (
+      select d.id as number, v.created_at as since, array(
+        select a.person_id from approvers a where a.decision_id = d.id
+          and not exists (select 1 from responses r where r.revision_id = v.id
+            and r.person_id = a.person_id and r.kind = 'approve')
+        union
+        select a.person_id from retirements t join approvers a on a.decision_id = t.decision_id
+          where t.successor_id = d.id and t.status = 'pending'
+            and not exists (select 1 from approvers own
+              where own.decision_id = d.id and own.person_id = a.person_id)
+      ) as people
+      from decisions d join revisions v on v.id = coalesce(d.proposed_revision_id,
+        case when d.status = 'awaiting' then d.current_revision_id end)
+      union all
+      select t.decision_id, t.created_at,
+        array(select a.person_id from approvers a where a.decision_id = t.decision_id)
+      from retirements t where t.kind = 'revoke' and t.status = 'pending'
+    )
+    select number, extract(epoch from since)::float8 * 1000 as since, coalesce((
+      select json_agg(p.name order by p.name) from people p where p.id = any(asked.people)
+    ), '[]') as pending
+    from asked order by since`);
+}
+
+type Facts = { conflicts: Set<number>; late: Map<number, string[]> };
+
+function gapsOf(d: Row, { conflicts, late }: Facts): Gap[] {
+  const found: Record<Gap['kind'], boolean> = {
+    contested: d.status === 'contested',
+    conflict: conflicts.has(d.number),
+    waiting: late.has(d.number),
+    no_rationale: d.status === 'in_force' && d.noRationale,
+    open: d.status === 'open',
+  };
+  return GAPS.filter((kind) => found[kind]).map((kind) => ({
+    kind,
+    number: d.number,
+    title: d.title,
+    pending: kind === 'waiting' ? (late.get(d.number) ?? []) : [],
+  }));
+}
+
+function healthOf(rows: Row[], gaps: Gap[]): Health {
+  if (gaps.some((g) => g.kind === 'contested' || g.kind === 'conflict')) return 'disputed';
+  if (gaps.length > 0) return 'incomplete';
+  if (rows.some((d) => d.status === 'in_force')) return 'recorded';
+  return rows.some((d) => d.status === 'awaiting') ? 'incomplete' : 'empty';
+}
+
+const APPROVED: Status[] = ['in_force', 'superseded', 'revoked'];
+
+/** The days on which something was settled: the choice itself and, later, its revocation. */
+function settledOn(d: Row, timeZone: string): string[] {
+  if (!APPROVED.includes(d.status)) return [];
+  const decided = d.decidedOn ?? dayOf(d.createdAt, timeZone);
+  return d.status === 'revoked' && d.endedAt ? [decided, dayOf(d.endedAt, timeZone)] : [decided];
+}
+
+/** How well each feature is covered, by area and name. Merged features are left out. */
+export async function coverage(db: Db, now: Date, timeZone: string): Promise<FeatureCoverage[]> {
+  const [list, rows, conflicts, requests] = await Promise.all([
+    db
+      .select({ id: features.id, name: features.name, areaId: areas.id, area: areas.name })
+      .from(features)
+      .innerJoin(areas, eq(areas.id, features.areaId))
+      .where(isNull(features.mergedInto))
+      .orderBy(asc(areas.name), asc(features.name)),
+    loadDecisions(db),
+    loadConflicts(db),
+    loadRequests(db),
+  ]);
+  const isLate = (r: Request) => addBusinessDays(new Date(r.since), LATE_AFTER, timeZone) < now;
+  const late = new Map(requests.filter(isLate).map((r) => [r.number, r.pending]));
+  return list.map((f) => {
+    const own = rows.filter((d) => d.featureId === f.id);
+    const gaps = own
+      .flatMap((d) => gapsOf(d, { conflicts, late }))
+      .sort((a, b) => GAPS.indexOf(a.kind) - GAPS.indexOf(b.kind));
+    return {
+      ...f,
+      decisions: own.length,
+      health: healthOf(own, gaps),
+      lastDecision:
+        own
+          .flatMap((d) => settledOn(d, timeZone))
+          .sort()
+          .at(-1) ?? null,
+      gaps,
+    };
+  });
+}

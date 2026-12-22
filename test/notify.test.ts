@@ -1,9 +1,9 @@
 import { beforeAll, beforeEach, expect, test } from 'bun:test';
 import { asc, eq } from 'drizzle-orm';
 import type { ChatClient } from '../src/chat/client';
+import { addBusinessDays } from '../src/dates';
 import type { Db } from '../src/db/client';
 import { notifications, people } from '../src/db/schema';
-import { addBusinessDays } from '../src/decisions/notices';
 import { approve, contest } from '../src/decisions/respond';
 import { proposeRevocation, resolveRetirement, supersede } from '../src/decisions/retire';
 import { createDecision, reviseDecision, setApprovers } from '../src/decisions/write';
