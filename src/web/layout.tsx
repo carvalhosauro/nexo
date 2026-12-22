@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import { type Key, type Lang, pickLang, t } from '../i18n';
+import { isKey, type Key, type Lang, pickLang, t } from '../i18n';
 import type { Person } from '../people';
 
 /** What every page needs to know about who is reading. */
@@ -8,10 +8,14 @@ export type View = {
   timezone: string;
   person: Person | null;
   path: string;
+  /** What the last action did, shown once after it. */
+  done: Key | null;
   /** How many answers this person owes. */
   waiting: number;
   t: (key: Key, vars?: Record<string, string | number>) => string;
 };
+
+const isDone = (key = ''): Key | null => (key.startsWith('done.') && isKey(key) ? key : null);
 
 export function makeView(
   c: Context,
@@ -23,6 +27,7 @@ export function makeView(
     timezone: over.timezone,
     person: over.person ?? null,
     path: c.req.path,
+    done: isDone(c.req.query('done')),
     waiting: over.waiting ?? 0,
     t: (key, vars) => t(lang, key, vars),
   };

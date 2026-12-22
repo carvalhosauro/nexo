@@ -11,10 +11,12 @@ export function DecisionCard({
   view,
   d,
   note,
+  action,
 }: {
   view: View;
   d: DecisionSummary;
   note?: string | undefined;
+  action?: unknown;
 }) {
   return (
     <li class="row">
@@ -36,6 +38,7 @@ export function DecisionCard({
           </span>
         )}
         {note && <span>{note}</span>}
+        {action}
       </p>
     </li>
   );
@@ -98,3 +101,10 @@ export function Select({
     </label>
   );
 }
+
+export const Flash = ({ view }: { view: View }) =>
+  view.done && (
+    <p class="notice done" role="status">
+      {view.t(view.done)}
+    </p>
+  );

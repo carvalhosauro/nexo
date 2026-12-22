@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { audit } from '../audit';
 import type { Db } from '../db/client';
 import { decisionLinks, externalLinks } from '../db/schema';
@@ -31,6 +31,26 @@ export async function linkDecisions(
     const [a, b] = kind === 'conflicts_with' && from > to ? [to, from] : [from, to];
     await tx.insert(decisionLinks).values({ fromId: a, toId: b, kind }).onConflictDoNothing();
     await audit(tx, actor, 'link', 'decision', from, { to, kind });
+  });
+}
+
+/** Undoes a link made by mistake. */
+export async function unlinkDecisions(
+  db: Db,
+  actor: Actor,
+  from: number,
+  to: number,
+  kind: 'depends_on' | 'conflicts_with',
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lock(tx, from);
+    const [a, b] = kind === 'conflicts_with' && from > to ? [to, from] : [from, to];
+    await tx
+      .delete(decisionLinks)
+      .where(
+        and(eq(decisionLinks.fromId, a), eq(decisionLinks.toId, b), eq(decisionLinks.kind, kind)),
+      );
+    await audit(tx, actor, 'unlink', 'decision', from, { to, kind });
   });
 }
 

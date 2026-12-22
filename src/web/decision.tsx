@@ -1,6 +1,6 @@
 import type { DecisionView, RevisionView } from '../decisions/read';
 import { Layout, type View } from './layout';
-import { calendar, day, Prose, SafeLink, StatusBadge } from './parts';
+import { calendar, day, Flash, Prose, SafeLink, StatusBadge } from './parts';
 
 type Props = { view: View; d: DecisionView };
 type Children = { children?: unknown };
@@ -229,12 +229,18 @@ function Heading({ view, d }: Props) {
   );
 }
 
-export function DecisionPage({ view, d, children }: Props & Children) {
+export function DecisionPage({ view, d, error, children }: Props & Children & { error?: string }) {
   const { t } = view;
   return (
     <Layout view={view} title={`D-${d.number} ${d.current.title}`}>
       <article class="decision">
         <Heading view={view} d={d} />
+        <Flash view={view} />
+        {error && (
+          <p class="notice bad" role="alert">
+            {error}
+          </p>
+        )}
         <Notices view={view} d={d} />
         <Substance view={view} d={d} r={d.current} />
         {d.proposed?.rationale && (
@@ -263,6 +269,7 @@ export function HistoryPage({ view, d, tools }: Props & { tools?: (r: RevisionVi
         <p>
           <a href={`/d/${d.number}`}>{t('history.back')}</a>
         </p>
+        <Flash view={view} />
         {d.history.map((r) => (
           <section class="version">
             <h2>
