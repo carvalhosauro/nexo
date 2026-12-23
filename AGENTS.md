@@ -1,5 +1,8 @@
 # Working in this repository
 
+Asked to install, update or repair a Nexo server for a team? Follow [docs/install.md](docs/install.md), not this
+page.
+
 After cloning: `bun install`, then `lefthook install`.
 
 - `make check-fast` runs before every commit (the hook calls it). It takes a few seconds.

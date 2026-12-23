@@ -1,6 +1,6 @@
 # Google setup
 
-Sign-in is required. Google Chat is optional. Both live in one Google Cloud project of your
+Both are optional: without Google sign-in, people get in with one-time links. Both live in one Google Cloud project of your
 organization. Google changes these screens now and then: names may differ a little.
 
 ## Sign-in
@@ -15,8 +15,13 @@ organization. Google changes these screens now and then: names may differ a litt
    https://decisions.example.com/auth/google/callback
    ```
 
-4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and your
-   Workspace domain in `ALLOWED_DOMAINS`.
+4. Download the client's JSON and give it to Nexo, with your Workspace domain. The secret is not printed:
+
+   ```sh
+   ./nexo setup --google client_secret.json --domains example.com
+   ```
+
+   Then delete the downloaded file.
 
 The server asks only for name and e-mail. It accepts only accounts that Google says belong to one of the
 allowed Workspace domains, so personal Gmail accounts do not get in.
@@ -41,7 +46,7 @@ and can approve from the message. Without this, the queue on the site shows the 
 
    - If it asks for an **Authentication audience**, choose **Project number**.
    - **Visibility**: your team.
-4. Put these in `.env` and restart:
+4. Put these in `.env` and run `./nexo up`:
 
    ```sh
    GOOGLE_CHAT_SERVICE_ACCOUNT=   # output of: base64 -w0 key.json

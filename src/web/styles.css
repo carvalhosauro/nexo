@@ -543,12 +543,12 @@
     height: 2.25rem;
     font-size: 0.8rem;
   }
-  .person > button {
+  .person .person-actions > button {
     min-width: 9.5rem;
     justify-content: space-between;
     font-weight: 500;
   }
-  .person > button .icon {
+  .person .person-actions > button .icon {
     width: 1rem;
     height: 1rem;
     color: var(--soft);
@@ -3459,6 +3459,13 @@
 }
 
 @layer entries {
+  .person-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: end;
+    gap: 0.5rem;
+  }
   .entries {
     margin-block: 1rem 2rem;
     padding: 1.25rem;

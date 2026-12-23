@@ -45,25 +45,20 @@ Para apagar tudo: `docker compose -f docker-compose.try.yml down -v`.
 
 ## Usar com o time
 
-Precisa de uma máquina com Docker, um domínio com HTTPS e uma organização no Google Workspace.
+Numa máquina Linux com Docker, com um domínio que aponta para ela:
 
-1. Crie as chaves de login do Google: [docs/google-setup.md](docs/google-setup.md) (em inglês).
-2. `cp .env.example .env` e preencha `PUBLIC_URL`, `POSTGRES_PASSWORD`, `GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET`, `ALLOWED_DOMAINS` e `ADMIN_EMAILS`. Deixe `DEV_LOGIN` vazio.
-3. `docker compose up -d --build`. O servidor escuta em `127.0.0.1:3000`.
-4. Aponte seu proxy HTTPS para ele. Com o [Caddy](https://caddyserver.com):
+```sh
+./nexo setup --url https://decisoes.example.com --admin voce@example.com
+```
 
-   ```
-   decisions.example.com {
-     reverse_proxy 127.0.0.1:3000
-   }
-   ```
+Isso monta e inicia o servidor, obtém o certificado HTTPS, liga o backup diário, confere tudo e mostra um link
+para o primeiro administrador. Também funciona com Tailscale ou com o seu proxy, e as pessoas podem entrar com
+links de uso único ou com o Google Workspace: veja [docs/install.md](docs/install.md) (em inglês).
 
-5. Entre com um endereço de `ADMIN_EMAILS`. A página **Primeiros passos** leva você a criar as áreas,
-   convidar as pessoas com um perfil e copiar a mensagem para o grupo do time.
-6. Configure o [backup](docs/backup.md) (em inglês).
+**Ou peça a um agente.** Abra este repositório com o Claude Code nessa máquina e diga "instale o Nexo para o
+meu time". Ele pergunta o endereço e o e-mail do administrador, e faz o resto.
 
-Para atualizar: `git pull && docker compose up -d --build`. O banco é migrado na subida.
+Depois, `./nexo check` diz o que funciona e o próximo passo, e `./nexo update` traz uma versão nova.
 
 ## Perfis de acesso
 
@@ -75,27 +70,26 @@ Para atualizar: `git pull && docker compose up -d --build`. O banco é migrado n
 | Administrador | Também muda perfis, desativa acessos, oculta textos e exporta                    |
 
 As regras valem igual no site, nos agentes e no Google Chat. Quem entra sem convite recebe o perfil de
-`DEFAULT_ROLE`. Só contas de `ALLOWED_DOMAINS` entram, convidadas ou não.
+`DEFAULT_ROLE`. Com o Google, só contas de
+`ALLOWED_DOMAINS` entram, convidadas ou não. Com links, só entra quem foi convidado.
 
 ## Conectar os agentes
 
-Preencha `PLUGIN_REPO` no `.env` e cada pessoa encontra estes comandos prontos em **Primeiros passos**.
+O próprio servidor entrega o plugin, já com o endereço dele. Ninguém precisa de acesso a este repositório.
+Cada pessoa precisa do Node.js 18 ou mais novo e encontra isto pronto em **Primeiros passos**.
 
-Cada pessoa precisa do Node.js 18 ou mais novo no computador.
+**Claude Code.** No terminal:
 
-**Claude Code.** Troque `DONO/REPO` pelo endereço deste repositório:
-
+```sh
+claude plugin marketplace add https://decisoes.example.com/plugin.git
+claude plugin install decision-tracker@decision-tracker
 ```
-/plugin marketplace add DONO/REPO
-/plugin install decision-tracker@decision-tracker
-```
 
-Informe o endereço do servidor quando for pedido. Na primeira vez que precisar do servidor, o agente
-mostra um link e um código: abra o link, confira o código e confirme.
+Na primeira vez que precisar do servidor, o agente mostra um link e um código: abra o link, confira o código e
+confirme. Depois de atualizar o servidor, `claude plugin marketplace update` traz o plugin novo.
 
-**Claude Desktop.** Rode `bun run build:desktop`, distribua `dist/decision-tracker.mcpb` e abra o arquivo
-com o Claude Desktop. Ele traz as ferramentas, mas não o aviso de início de sessão que faz o Claude Code
-consultar sozinho.
+**Claude Desktop.** Baixe `https://decisoes.example.com/nexo.mcpb` e abra com o Claude Desktop. Ele traz as
+ferramentas, mas não o aviso de início de sessão que faz o Claude Code consultar sozinho.
 
 O que o agente pode: buscar, ler, propor decisões, substituições e revogações, criar features e
 adicionar ligações. O que não pode: aprovar, contestar ou marcar ciência. Não há ferramenta para isso, e

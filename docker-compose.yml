@@ -1,14 +1,14 @@
-# Production. Copy .env.example to .env and fill it in first (see README.md).
+# Production. "./nexo setup" fills in .env and starts it (see docs/install.md).
 services:
   app:
     build: .
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: postgres://decisions:${POSTGRES_PASSWORD:?set it in .env}@db:5432/decisions
+      DATABASE_URL: postgres://decisions:${POSTGRES_PASSWORD:?run ./nexo setup}@db:5432/decisions
       PORT: 3000
       MODEL_CACHE_DIR: /data/models
-    # Local only: put a proxy with HTTPS in front of it.
+    # Local only: Caddy below, or your own proxy, puts HTTPS in front of it.
     ports: ["127.0.0.1:${HOST_PORT:-3000}:3000"]
     volumes: ["models:/data/models"]
     depends_on:
@@ -18,13 +18,50 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: decisions
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./nexo setup}
       POSTGRES_DB: decisions
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "decisions"]
       interval: 2s
       retries: 60
     volumes: ["db:/var/lib/postgresql/data"]
+  # One file a day in ./backups, the last 14 kept. Copy them to another machine.
+  backup:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    user: "${HOST_UID:-0}:${HOST_GID:-0}"
+    environment:
+      PGHOST: db
+      PGUSER: decisions
+      PGDATABASE: decisions
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run ./nexo setup}
+    volumes: ["./backups:/backups"]
+    depends_on:
+      app: { condition: service_healthy }
+    init: true
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        umask 077
+        while :; do
+          if pg_dump -Fc -f /backups/.saving; then
+            mv /backups/.saving "/backups/daily-$$(date +%F).dump"
+            ls -1 /backups/daily-*.dump | sort -r | tail -n +15 | xargs -r rm --
+            sleep 86400
+          else
+            sleep 60
+          fi
+        done
+  # Gets and renews the certificate by itself. Runs with COMPOSE_PROFILES=https.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SITE_HOST:-localhost} --to app:3000
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes: ["caddy:/data"]
+    depends_on: [app]
 volumes:
   db:
   models:
+  caddy:

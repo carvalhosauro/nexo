@@ -31,7 +31,7 @@ secrets: ; gitleaks git --redact --no-banner
 markers: ; bash scripts/check-markers.sh --base $(BASE)
 workflows:
 	actionlint
-	shellcheck scripts/*.sh
+	shellcheck nexo scripts/*.sh
 test: ; bun run test --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage
 diff-coverage: test ; diff-cover coverage/lcov.info --compare-branch=$(BASE) --fail-under=80
 

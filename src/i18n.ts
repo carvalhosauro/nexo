@@ -31,7 +31,8 @@ const ERRORS: Record<string, string> = {
   'Essa ligação criaria um ciclo': 'This link would create a cycle',
   'Esta conta do Chat é de outra pessoa': 'This Chat account belongs to someone else',
   'Esta conta não tem acesso': 'This account has no access',
-  'Este link expirou ou já foi usado': 'This link expired or was already used',
+  'Este link expirou ou já foi usado. Peça outro a quem enviou.':
+    'This link expired or was already used. Ask whoever sent it for another.',
   'Este servidor não usa links': 'This server does not use links',
   'Você não pode criar um link para esta pessoa': 'You cannot create a link for this person',
   'Esta decisão não aceita mais um porquê': 'This decision no longer takes a reason',

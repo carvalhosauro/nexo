@@ -157,12 +157,14 @@ function PersonRow(props: { view: View; p: Person; entered: boolean; links: bool
           {!entered && p.active && <span class="pending">{t('people.waiting')}</span>}
         </p>
       </div>
-      {links && <LinkButton {...{ view, p, entered }} />}
-      {may(view, 'admin') ? (
-        <Access view={view} p={p} />
-      ) : (
-        <span class="soft">{t(p.active ? `role.${p.role}` : 'admin.inactive')}</span>
-      )}
+      <div class="person-actions">
+        {links && <LinkButton {...{ view, p, entered }} />}
+        {may(view, 'admin') ? (
+          <Access view={view} p={p} />
+        ) : (
+          <span class="soft">{t(p.active ? `role.${p.role}` : 'admin.inactive')}</span>
+        )}
+      </div>
     </li>
   );
 }

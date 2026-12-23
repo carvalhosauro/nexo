@@ -69,7 +69,7 @@ export const peoplePt = {
   'welcome.agent': 'Conecte seu agente de IA',
   'welcome.agentWhy':
     'Ele consulta as decisões antes de mexer no código e propõe novas. Nunca aprova por você.',
-  'welcome.agentHow': 'Cole no terminal. O endereço deste servidor já vai junto.',
+  'welcome.agentHow': 'No computador, cole no terminal. O endereço deste servidor já vai junto.',
   'welcome.agentDesktop': 'Baixe a extensão e abra com o Claude Desktop:',
   'welcome.agentThen':
     'Depois peça "o que já foi decidido sobre…". Na primeira vez, ele mostra um código para você confirmar aqui. Precisa do Node.js 18 ou mais novo.',
@@ -232,7 +232,8 @@ export const peopleEn: Record<keyof typeof peoplePt, string> = {
   'welcome.agent': 'Connect your AI agent',
   'welcome.agentWhy':
     'It looks decisions up before touching the code and proposes new ones. It never approves for you.',
-  'welcome.agentHow': 'Paste this in a terminal. The address of this server goes along.',
+  'welcome.agentHow':
+    'On your computer, paste this in a terminal. The address of this server goes along.',
   'welcome.agentDesktop': 'Download the extension and open it with Claude Desktop:',
   'welcome.agentThen':
     'Then ask "what was already decided about…". The first time, it shows a code for you to confirm here. It needs Node.js 18 or newer.',

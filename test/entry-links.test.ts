@@ -44,6 +44,8 @@ test('the first administrator comes in from the server, and gives their name', a
   const cookie = res.headers.get('set-cookie')?.split(';')[0] ?? '';
   const page = await app.request(`${BASE}/admin/people`, { headers: { cookie } });
   expect(await page.text()).toContain('Chefe Silva');
+  // Opening the same message again brings back whoever is in, and nobody else.
+  expect((await app.request(url, { headers: { cookie } })).headers.get('location')).toBe('/');
   expect((await enter(url)).status).toBe(422);
   expect((await open(url)).status).toBe(422);
   expect(operatorLink(db, env, 'ninguem@example.com')).rejects.toThrow('not invited');

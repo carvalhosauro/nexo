@@ -5,7 +5,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!src/db/migrations", "!plugin/dist", "!docs"]
+    "includes": ["**", "!src/db/migrations", "!plugin/dist", "!docs", "!.claude"]
   },
   "formatter": {
     "enabled": true,

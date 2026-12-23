@@ -44,25 +44,20 @@ To erase everything: `docker compose -f docker-compose.try.yml down -v`.
 
 ## Run it for your team
 
-You need a machine with Docker, a domain with HTTPS, and a Google Workspace organization.
+On a Linux machine with Docker, with a domain that points to it:
 
-1. Create the Google sign-in keys: [docs/google-setup.md](docs/google-setup.md).
-2. `cp .env.example .env` and fill in `PUBLIC_URL`, `POSTGRES_PASSWORD`, `GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET`, `ALLOWED_DOMAINS` and `ADMIN_EMAILS`. Leave `DEV_LOGIN` empty.
-3. `docker compose up -d --build`. The server listens on `127.0.0.1:3000`.
-4. Point your HTTPS proxy at it. With [Caddy](https://caddyserver.com):
+```sh
+./nexo setup --url https://decisions.example.com --admin you@example.com
+```
 
-   ```
-   decisions.example.com {
-     reverse_proxy 127.0.0.1:3000
-   }
-   ```
+That builds and starts the server, gets the HTTPS certificate, turns on daily backups, checks everything and
+prints a link for the first administrator. Tailscale or your own proxy work too, and people can sign in with
+one-time links or with Google Workspace: see [docs/install.md](docs/install.md).
 
-5. Sign in with an address from `ADMIN_EMAILS`. The **First steps** page takes you through adding the
-   areas, inviting people with a profile, and copying the message for the team chat.
-6. Set up [backups](docs/backup.md).
+**Or ask an agent.** Open this repository with Claude Code on that machine and say "install Nexo for my team".
+It asks for the address and the administrator's e-mail, and does the rest.
 
-To update: `git pull && docker compose up -d --build`. The database is migrated on start.
+Then `./nexo check` says what works and what to do next, and `./nexo update` brings a new version.
 
 ## Access profiles
 
@@ -74,7 +69,8 @@ To update: `git pull && docker compose up -d --build`. The database is migrated 
 | Administrator | Also changes profiles, removes access, hides text and exports                   |
 
 The rules are the same on the site, through agents and in Google Chat. Whoever signs in without an
-invitation gets the profile in `DEFAULT_ROLE`. Only accounts of `ALLOWED_DOMAINS` get in, invited or not.
+invitation gets the profile in `DEFAULT_ROLE`. With Google, only accounts of
+`ALLOWED_DOMAINS` get in, invited or not. With links, only invited people get in.
 
 ## Connect the agents
 

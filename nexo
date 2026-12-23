@@ -1,0 +1,285 @@
+#!/bin/sh
+# Runs Nexo for a team. "./nexo help" lists what it does.
+# Every message names the next step, for a person or an agent: see docs/install.md.
+set -eu
+cd "$(dirname "$0")"
+umask 077
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'fail  %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+compose() { docker compose -f docker-compose.yml "$@"; }
+
+usage() {
+  cat <<'TEXT'
+./nexo setup --url https://decisions.example.com --admin you@example.com
+    Writes .env, starts the server and says what is left. Run it again to change something.
+      --https caddy      gets the certificate itself; needs ports 80 and 443 (default)
+      --https tailscale  only for people in your Tailscale network; --url can be left out
+      --https proxy      you already have a proxy: point it at 127.0.0.1:3000
+      --google FILE      sign in with Google, using the JSON file of the OAuth client
+      --domains LIST     Google Workspace domains that get in, separated by commas
+      --timezone NAME    such as America/Sao_Paulo (default: this machine's)
+      --port N           local port (default 3000)
+      --no-start         only write .env
+./nexo check            what works and what does not, with the next step
+./nexo link EMAIL       a link that signs someone in (servers without Google)
+./nexo backup           saves the database now, besides the daily copy in ./backups
+./nexo restore FILE     puts a backup in the place of what the server has
+./nexo update           saves, gets the new version and restarts
+./nexo up | down | logs
+TEXT
+}
+
+setting() { [ ! -f .env ] || sed -n "s/^$1=//p" .env | tail -1; }
+put() {
+  touch .env
+  chmod 600 .env
+  grep -v "^$1=" .env >.env.new || :
+  printf '%s=%s\n' "$1" "$2" >>.env.new
+  mv .env.new .env
+}
+# Fills in only what is not there yet.
+default() { [ -n "$(setting "$1")" ] || put "$1" "$2"; }
+
+need_docker() {
+  have docker || die "Docker is not installed. Next: https://docs.docker.com/engine/install/"
+  docker info >/dev/null 2>&1 || die "Docker does not answer. Next: start it, or add this user to the docker group"
+  docker compose version >/dev/null 2>&1 || die "Docker Compose is missing. Next: install docker-compose-plugin"
+}
+need_setup() { [ -n "$(setting POSTGRES_PASSWORD)" ] || die "Not set up. Next: ./nexo setup"; }
+
+read_google() {
+  [ -f "$1" ] || die "$1 not found. Next: download the JSON of the OAuth client (docs/google-setup.md)"
+  flat=$(tr -d '\n' <"$1")
+  id=$(printf %s "$flat" | sed -n 's/.*"client_id" *: *"\([^"]*\)".*/\1/p')
+  secret=$(printf %s "$flat" | sed -n 's/.*"client_secret" *: *"\([^"]*\)".*/\1/p')
+  { [ -n "$id" ] && [ -n "$secret" ]; } || die "$1 has no client_id and client_secret. Next: create a client of type Web application"
+  case $flat in
+  *"$url/auth/google/callback"*) ;;
+  *) die "The Google client does not allow $url/auth/google/callback. Next: add it as an authorized redirect URI and download the JSON again" ;;
+  esac
+  put GOOGLE_CLIENT_ID "$id"
+  put GOOGLE_CLIENT_SECRET "$secret"
+}
+
+machine_timezone() {
+  zone=$(cat /etc/timezone 2>/dev/null || readlink /etc/localtime 2>/dev/null | sed 's#.*/zoneinfo/##' || :)
+  say "${zone:-America/Sao_Paulo}"
+}
+
+tailscale_url() {
+  have tailscale || die "Tailscale is not installed. Next: https://tailscale.com/download"
+  name=$(tailscale status --json | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -1)
+  [ -n "$name" ] || die "Tailscale is not connected. Next: tailscale up"
+  say "https://$name"
+}
+
+port_free() { ! (have ss && ss -Hltn "sport = :$1" | grep -q .); }
+check_ports() {
+  [ -z "$(compose ps -q caddy 2>/dev/null)" ] || return 0
+  for p in "$(setting HTTP_PORT)" "$(setting HTTPS_PORT)"; do
+    port_free "$p" || die "Port $p is in use. Next: if it is your own proxy, use --https proxy"
+  done
+}
+
+setup() {
+  url='' admin='' https='' google='' domains='' zone='' port='' start=yes
+  while [ $# -gt 0 ]; do
+    case $1 in
+    --no-start) start=no; shift; continue ;;
+    --url | --admin | --https | --google | --domains | --timezone | --port) ;;
+    *) die "Unknown option $1. Next: ./nexo help" ;;
+    esac
+    [ $# -ge 2 ] || die "$1 needs a value"
+    case $1 in
+    --url) url=${2%/} ;; --admin) admin=$2 ;; --https) https=$2 ;; --google) google=$2 ;;
+    --domains) domains=$2 ;; --timezone) zone=$2 ;; --port) port=$2 ;;
+    esac
+    shift 2
+  done
+  https=${https:-$(setting HTTPS_BY)}
+  https=${https:-caddy}
+  case $https in caddy | proxy | tailscale) ;; *) die "--https is caddy, tailscale or proxy" ;; esac
+  [ -n "$url" ] || url=$(setting PUBLIC_URL)
+  [ -n "$url" ] || [ "$https" != tailscale ] || url=$(tailscale_url)
+  [ -n "$url" ] || die "Missing the address. Next: --url https://decisions.example.com"
+  case $url in
+  https://*/* | *[!A-Za-z0-9.:/-]*) die "--url is only https:// and the name, without a path" ;;
+  https://?*) ;;
+  *) die "--url must start with https://" ;;
+  esac
+  admin=${admin:-$(setting ADMIN_EMAILS)}
+  case $admin in *@*.*) ;; *) die "Missing who runs it. Next: --admin you@example.com" ;; esac
+
+  if [ -n "$google" ]; then
+    domains=${domains:-$(setting ALLOWED_DOMAINS)}
+    [ -n "$domains" ] || die "Say which Google Workspace domains get in. Next: --domains example.com"
+    read_google "$google"
+  fi
+  put PUBLIC_URL "$url"
+  put ADMIN_EMAILS "$admin"
+  put HTTPS_BY "$https"
+  [ -z "$domains" ] || put ALLOWED_DOMAINS "$domains"
+  [ -z "$port" ] || put HOST_PORT "$port"
+  [ -z "$zone" ] || put TIMEZONE "$zone"
+  default HOST_PORT 3000
+  default TIMEZONE "$(machine_timezone)"
+  default POSTGRES_PASSWORD "$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  default HTTP_PORT 80
+  default HTTPS_PORT 443
+  put HOST_UID "$(id -u)"
+  put HOST_GID "$(id -g)"
+  host=${url#https://}
+  put SITE_HOST "${host%%:*}"
+  if [ "$https" = caddy ]; then put COMPOSE_PROFILES https; else put COMPOSE_PROFILES ''; fi
+  mkdir -p backups
+  say "ok    .env written, only you can read it"
+  [ "$start" = yes ] || return 0
+  up
+  if [ "$https" = tailscale ]; then
+    tailscale serve --bg "$(setting HOST_PORT)" >/dev/null ||
+      say "fail  Tailscale did not publish it. Next: sudo tailscale serve --bg $(setting HOST_PORT)"
+  fi
+  wait_public
+  check || :
+  first_admin
+}
+
+# A new certificate takes some seconds.
+wait_public() {
+  tries=0
+  until answers "$(setting PUBLIC_URL)" >/dev/null || [ $tries -ge 10 ]; do
+    tries=$((tries + 1))
+    sleep 3
+  done
+}
+
+first_admin() {
+  if [ -n "$(setting GOOGLE_CLIENT_ID)" ]; then
+    say "next  Open $(setting PUBLIC_URL) and sign in as $(setting ADMIN_EMAILS)"
+    return
+  fi
+  for email in $(setting ADMIN_EMAILS | tr ',' ' '); do
+    say "next  $email signs in once, within 7 days, with this link:"
+    link "$email"
+  done
+}
+
+up() {
+  need_docker
+  need_setup
+  [ "$(setting COMPOSE_PROFILES)" != https ] || check_ports
+  mkdir -p backups
+  say "...   Building and starting. The first time takes a few minutes"
+  compose up -d --build --wait --quiet-pull >.up.log 2>&1 || {
+    tail -20 .up.log >&2
+    compose logs --tail 20 app >&2 || :
+    die "It did not start. Next: read the lines above, or ./nexo logs"
+  }
+  rm -f .up.log
+  say "ok    Running"
+}
+
+link() {
+  need_setup
+  [ $# -eq 1 ] || die "Whose link? Next: ./nexo link ana@example.com"
+  compose exec -T app bun run src/sign-in-link.ts "$1"
+}
+
+save() {
+  compose exec -T db pg_dump -U decisions -Fc decisions >"$1.part" || {
+    rm -f "$1.part"
+    die "The database was not saved. Next: ./nexo check"
+  }
+  mv "$1.part" "$1"
+}
+backup() {
+  need_setup
+  mkdir -p backups
+  saved="backups/manual-$(date +%F-%H%M%S).dump"
+  save "$saved"
+  say "ok    Saved in $saved"
+}
+
+restore() {
+  need_setup
+  file=${1:-}
+  [ -f "$file" ] || die "Which file? Next: ls backups, then ./nexo restore backups/FILE --yes"
+  [ "${2:-}" = --yes ] || die "This replaces everything the server has now. Next: repeat with --yes at the end"
+  compose exec -T db pg_restore --list <"$file" >/dev/null 2>&1 || die "$file is not a backup of Nexo"
+  backup
+  compose stop app backup >/dev/null 2>&1
+  compose exec -T db dropdb -U decisions --force decisions
+  compose exec -T db createdb -U decisions decisions
+  compose exec -T db pg_restore -U decisions -d decisions --exit-on-error <"$file" ||
+    die "It did not go back whole. Next: ./nexo restore $saved --yes"
+  up
+  say "ok    Restored from $file"
+}
+
+update() {
+  need_setup
+  backup
+  git pull --ff-only || die "Could not get the new version. Next: see git status"
+  up
+  check
+}
+
+failed=0
+report() {
+  printf '%-5s %s\n' "$1" "$2"
+  [ "$1" != fail ] || failed=1
+}
+answers() { # address: 200 when the server and its database are up
+  if have curl; then
+    out=$(curl -fsS -m 10 -o /dev/null "$1/healthz" 2>&1) && return 0
+  else
+    out=$(wget -nv -T 10 -t 1 -O /dev/null "$1/healthz" 2>&1) && return 0
+  fi
+  say "$out" | head -1
+  return 1
+}
+check() {
+  need_docker
+  need_setup
+  url=$(setting PUBLIC_URL)
+  if answers "http://127.0.0.1:$(setting HOST_PORT)" >/dev/null; then
+    report ok "Server and database answer on this machine"
+  else
+    report fail "The server does not answer on this machine. Next: ./nexo up, then ./nexo logs"
+  fi
+  if problem=$(answers "$url"); then
+    report ok "$url answers with a valid certificate"
+  else
+    report fail "$url does not answer: ${problem:-no connection}"
+    case $(setting HTTPS_BY) in
+    caddy) say "      Next: the name must point to this machine, with ports 80 and 443 open. See: docker compose logs caddy" ;;
+    tailscale) say "      Next: tailscale serve status" ;;
+    *) say "      Next: point your proxy at 127.0.0.1:$(setting HOST_PORT)" ;;
+    esac
+  fi
+  if [ -n "$(setting GOOGLE_CLIENT_ID)" ]; then
+    report ok "People sign in with Google: $(setting ALLOWED_DOMAINS)"
+  else
+    report ok "People sign in with one-time links"
+  fi
+  newest=$(find backups -name '*.dump' -mtime -2 2>/dev/null | sort | tail -1)
+  if [ -n "$newest" ]; then
+    report ok "Backup from the last two days: $newest"
+  else
+    report warn "No backup from the last two days. Next: docker compose logs backup"
+  fi
+  free=$(df -Pm . | awk 'NR == 2 { print $4 }')
+  [ "$free" -ge 2048 ] || report warn "Only $free MB of disk left"
+  return $failed
+}
+
+case ${1:-help} in
+setup | check | link | restore) command=$1; shift; "$command" "$@" ;;
+backup | update | up) "$1" ;;
+down) need_setup; compose --profile https down ;;
+logs) need_setup; compose logs --tail "${2:-100}" app ;;
+help | -h | --help) usage ;;
+*) usage >&2; exit 2 ;;
+esac

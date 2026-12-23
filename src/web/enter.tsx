@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { readLink, useLink } from '../auth/links';
+import { readSession } from '../auth/sessions';
 import type { Deps } from '../deps';
-import { signIn } from './auth';
+import { SESSION, signIn } from './auth';
 import { Icon } from './icon';
 import { document, Layout, makeView } from './layout';
 
@@ -13,7 +15,13 @@ export function enterRoutes({ db, env }: Deps): Hono {
     c.header('Cache-Control', 'no-store');
   });
   app.get('/enter/:token', async (c) => {
-    const person = await readLink(db, c.req.param('token'));
+    // People open the same message again to come back. The link is spent, but they are already in.
+    const session = await readSession(db, getCookie(c, SESSION) ?? '');
+    const person = await readLink(db, c.req.param('token')).catch((error) => {
+      if (session) return null;
+      throw error;
+    });
+    if (!person) return c.redirect('/');
     const view = makeView(c, { timezone: env.timezone });
     const { t } = view;
     const unnamed = person.name === person.email;
@@ -21,7 +29,8 @@ export function enterRoutes({ db, env }: Deps): Hono {
       document(
         <Layout view={view} title={t('login.title')}>
           <h1>{unnamed ? t('enter.welcome') : t('welcome.hello', { name: person.name })}</h1>
-          <p>{t('enter.hint', { email: person.email })}</p>
+          <p>{t('welcome.what')}</p>
+          <p class="soft">{t('enter.hint', { email: person.email })}</p>
           <form class="narrow" method="post">
             {unnamed && (
               <label class="field">

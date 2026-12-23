@@ -65,7 +65,8 @@ const usable = (token: string) =>
     isNull(entryLinks.usedAt),
     gt(entryLinks.expiresAt, new Date()),
   );
-const spent = () => new DomainError('invalid', 'Este link expirou ou já foi usado');
+const spent = () =>
+  new DomainError('invalid', 'Este link expirou ou já foi usado. Peça outro a quem enviou.');
 
 /** Who a link is for. Reading does not spend it: chat apps open links to preview them. */
 export async function readLink(db: Db, token: string): Promise<Person> {

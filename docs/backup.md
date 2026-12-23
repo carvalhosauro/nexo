@@ -1,24 +1,25 @@
 # Backup
 
-Everything is in the Postgres database. The search model is downloaded again if it is missing.
+Everything is in the Postgres database. The server saves it by itself once a day in `./backups`, and keeps the
+last 14 days. `./nexo check` warns when the last copy is older than two days.
 
-**Save** (run it every day, and keep the files on another machine):
-
-```sh
-docker compose exec -T db pg_dump -U decisions -Fc decisions > decisions-$(date +%F).dump
-```
-
-**Restore.** This erases what the server has now and puts the backup in its place:
+**Copy them elsewhere.** A backup on the same disk does not survive the disk. For example, every night from
+another machine:
 
 ```sh
-docker compose stop app
-docker compose exec -T db dropdb -U decisions --force decisions
-docker compose exec -T db createdb -U decisions decisions
-docker compose exec -T db pg_restore -U decisions -d decisions --exit-on-error < decisions-2026-01-31.dump
-docker compose start app
+rsync -a server:nexo/backups/ nexo-backups/
 ```
 
-Restore into a spare machine now and then: a backup nobody has restored is a guess.
+**Save now**, before something risky: `./nexo backup`. These files stay until you delete them.
+
+**Restore.** This puts the file in the place of everything the server has. It first saves what is there:
+
+```sh
+./nexo restore backups/daily-2026-01-31.dump --yes
+```
+
+To move to another machine, run `./nexo setup` there, copy the file and restore it. Restore into a spare machine
+now and then: a backup nobody has restored is a guess.
 
 The backup holds names, e-mails and every decision, including the sign-in sessions as hashes. Treat it as
 you treat the server.
