@@ -221,7 +221,8 @@ restore() {
 update() {
   need_setup
   backup
-  git pull --ff-only || die "Could not get the new version. Next: see git status"
+  # The server runs as another user, so the code must stay readable. Only secrets and backups are private.
+  (umask 022 && git pull --ff-only) || die "Could not get the new version. Next: see git status"
   up
   check
 }

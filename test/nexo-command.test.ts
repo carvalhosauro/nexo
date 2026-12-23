@@ -107,3 +107,11 @@ esac
   const saved = /Saved in (\S+)/.exec(text)?.[1] ?? '';
   expect(await readFile(join(dir, saved), 'utf8')).toBe('now');
 });
+
+test('an update leaves the new files readable for the server, which is another user', async () => {
+  // A stand-in for git: it brings one file, the way a pull does.
+  await writeFile(join(dir, 'bin/git'), `#!/bin/sh\ntouch '${dir}/new-file'\n`);
+  await chmod(join(dir, 'bin/git'), 0o755);
+  await nexo('update');
+  expect((await stat(join(dir, 'new-file'))).mode & 0o044).toBe(0o044);
+});

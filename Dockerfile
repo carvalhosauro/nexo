@@ -3,6 +3,8 @@ WORKDIR /app
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --production
 COPY . .
+# A clone made with a strict umask has files that the user below cannot read.
+RUN find . -path ./node_modules -prune -o ! -perm -o=r -exec chmod a+rX {} +
 # The search model is downloaded here on first use.
 RUN mkdir -p /data/models && chown -R bun:bun /data
 USER bun
