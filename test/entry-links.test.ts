@@ -131,3 +131,27 @@ test('with Google there are no links, and without it there is no Google', async 
   const web = await webClient(testApp(db), db, boss.id);
   expect((await web.post('/admin/people/link', { person: String(boss.id) })).status).toBe(422);
 });
+
+test('someone who is in brings in their phone by themselves, and only for a few minutes', async () => {
+  const lia = await makePerson(db, { name: 'Lia', role: 'reader' });
+  const web = await webClient(app, db, lia.id);
+  expect(await (await web.get('/queue')).text()).toContain('href="/my-link"');
+  expect(linkIn(await (await web.get('/my-link')).text())).toBe('');
+  const made = await web.post('/my-link', {});
+  expect(made.headers.get('cache-control')).toBe('no-store');
+  const url = linkIn(await made.text());
+  const [stored] = await db.select().from(entryLinks).where(eq(entryLinks.personId, lia.id));
+  expect(stored?.expiresAt.getTime()).toBeLessThan(Date.now() + 16 * 60_000);
+  const phone = (await enter(url)).headers.get('set-cookie')?.split(';')[0] ?? '';
+  const page = await app.request(`${BASE}/queue`, { headers: { cookie: phone } });
+  expect(await page.text()).toContain('Lia');
+  // The computer stays in, and nobody gets a link without being in.
+  expect((await web.get('/queue')).status).toBe(200);
+  const outside = await app.request(`${BASE}/my-link`, {
+    method: 'POST',
+    headers: { origin: BASE },
+  });
+  expect(await outside.text()).not.toContain('/enter/');
+  const google = await webClient(testApp(db), db, lia.id);
+  expect((await google.post('/my-link', {})).status).toBe(404);
+});

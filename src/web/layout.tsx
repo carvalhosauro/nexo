@@ -20,6 +20,8 @@ export type View = {
   done: Key | null;
   /** How many answers this person owes. */
   waiting: number;
+  /** Whether people get in with one-time links instead of an account elsewhere. */
+  links: boolean;
   t: (key: Key, vars?: Record<string, string | number>) => string;
 };
 
@@ -31,7 +33,7 @@ const isDone = (key = ''): Key | null => (key.startsWith('done.') && isKey(key) 
 
 export function makeView(
   c: Context,
-  over: { person?: Person | null; timezone: string; waiting?: number },
+  over: { person?: Person | null; timezone: string; waiting?: number; links?: boolean },
 ): View {
   const saved = getCookie(c, 'nexo_lang');
   const theme = getCookie(c, 'nexo_theme');
@@ -48,6 +50,7 @@ export function makeView(
     theme: theme === 'dark' || theme === 'light' ? theme : undefined,
     done: isDone(c.req.query('done')),
     waiting: over.waiting ?? 0,
+    links: over.links ?? false,
     t: (key, vars) => t(lang, key, vars),
   };
 }
@@ -172,6 +175,12 @@ function Account({ view, person }: Signed) {
           <Icon name="check" />
           {t('welcome.nav')}
         </a>
+        {view.links && (
+          <a href="/my-link">
+            <Icon name="link" />
+            {t('myLink.title')}
+          </a>
+        )}
         <form method="post" action="/lang">
           <LanguageButton view={view} />
         </form>

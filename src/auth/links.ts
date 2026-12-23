@@ -9,6 +9,8 @@ import { hash, newToken } from './sessions';
 
 // Sign-in for teams without Google: a link that works once, handed over by whoever invites.
 const LINK_DAYS = 7;
+/** Someone who is in opens it right away, on the device in their other hand. */
+const DEVICE_MINUTES = 15;
 
 /**
  * Whoever holds a link signs in as that person. A manager only lets newcomers in: a link for a
@@ -19,9 +21,14 @@ export const mayLink = (actor: Pick<Person, 'role'>, person: Person, entered: bo
   (actor.role === 'admin' ||
     (!entered && atLeast(actor.role, 'manager') && !atLeast(person.role, 'manager')));
 
-async function store(tx: Db, env: Env, personId: number): Promise<string> {
+async function store(
+  tx: Db,
+  env: Env,
+  personId: number,
+  minutes = LINK_DAYS * 24 * 60,
+): Promise<string> {
   const token = newToken();
-  const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
+  const expiresAt = new Date(Date.now() + minutes * 60_000);
   // Only the newest link works.
   await tx
     .delete(entryLinks)
@@ -42,6 +49,15 @@ export async function createLink(db: Db, env: Env, actor: Actor, personId: numbe
     const url = await store(tx, env, personId);
     await audit(tx, actor, 'link', ['person', personId]);
     return { person, url };
+  });
+}
+
+/** Another phone or computer of the same person. They are signed in already, so nobody is asked. */
+export function deviceLink(db: Db, env: Env, actor: Actor): Promise<string> {
+  return db.transaction(async (tx) => {
+    const url = await store(tx, env, actor.personId, DEVICE_MINUTES);
+    await audit(tx, actor, 'link', ['person', actor.personId]);
+    return url;
   });
 }
 

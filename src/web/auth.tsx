@@ -73,7 +73,10 @@ export const requireSession =
     c.set('person', person);
     c.set('actor', { personId: person.id, role: person.role, via: 'web' });
     const waiting = c.req.method === 'GET' ? countQueue(await myQueue(db, person.id)) : 0;
-    c.set('view', makeView(c, { person, timezone: env.timezone, waiting }));
+    c.set(
+      'view',
+      makeView(c, { person, timezone: env.timezone, waiting, links: env.signIn === 'link' }),
+    );
     return next();
   };
 

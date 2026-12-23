@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { getCookie } from 'hono/cookie';
-import { readLink, useLink } from '../auth/links';
+import { deviceLink, readLink, useLink } from '../auth/links';
 import { readSession } from '../auth/sessions';
 import type { Deps } from '../deps';
-import { SESSION, signIn } from './auth';
+import { SESSION, signIn, type WebVars } from './auth';
 import { Icon } from './icon';
-import { document, Layout, makeView } from './layout';
+import { document, Layout, makeView, type View } from './layout';
+import { Copy } from './parts';
 
 /** The page a sign-in link opens. */
 export function enterRoutes({ db, env }: Deps): Hono {
@@ -52,4 +53,32 @@ export function enterRoutes({ db, env }: Deps): Hono {
     return signIn(c, { db, env }, person, '/');
   });
   return app;
+}
+
+const DevicePage = ({ view, url }: { view: View; url?: string }) => (
+  <Layout view={view} title={view.t('myLink.title')}>
+    <h1>{view.t('myLink.title')}</h1>
+    <p>{view.t(url ? 'myLink.open' : 'myLink.what')}</p>
+    {url ? (
+      <Copy view={view} text={url} />
+    ) : (
+      <form method="post">
+        <button type="submit">
+          <Icon name="link" /> {view.t('myLink.get')}
+        </button>
+      </form>
+    )}
+  </Layout>
+);
+
+/** How someone who is in brings in their phone, without asking an administrator. */
+export function deviceRoutes({ db, env }: Deps): Hono<WebVars> {
+  const web = new Hono<WebVars>();
+  web.get('/my-link', (c) => c.html(document(<DevicePage view={c.get('view')} />)));
+  web.post('/my-link', async (c) => {
+    const url = await deviceLink(db, env, c.get('actor'));
+    c.header('Cache-Control', 'no-store');
+    return c.html(document(<DevicePage view={c.get('view')} url={url} />));
+  });
+  return web;
 }

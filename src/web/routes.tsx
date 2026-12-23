@@ -28,7 +28,7 @@ import {
   type WebVars,
 } from './auth';
 import { decisionRoutes } from './decision-routes';
-import { enterRoutes } from './enter';
+import { deviceRoutes, enterRoutes } from './enter';
 import { formRoutes } from './form-routes';
 import { document, isCurrent, Layout, makeView, STATUSES, type View } from './layout';
 import { organizeRoutes } from './organize';
@@ -161,6 +161,7 @@ export function webRoutes(deps: Deps): Hono {
   web.route('/', overviewRoutes(deps));
   web.route('/', organizeRoutes(deps));
   web.route('/', welcomeRoutes(deps));
+  if (env.signIn === 'link') web.route('/', deviceRoutes(deps));
 
   web.post('/lang', async (c) => {
     const form = await c.req.parseBody();

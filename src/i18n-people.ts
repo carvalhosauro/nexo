@@ -2,6 +2,12 @@
 export const peoplePt = {
   'login.link':
     'Abra o link de entrada que você recebeu. Perdeu ou expirou? Peça outro a quem administra o Nexo.',
+  'myLink.title': 'Entrar em outro aparelho',
+  'myLink.what':
+    'Crie um link para o seu celular ou outro computador. Ele entra como você, então não o envie a ninguém.',
+  'myLink.get': 'Criar link',
+  'myLink.open':
+    'Abra este link no outro aparelho em até 15 minutos. Funciona uma vez só e entra como você.',
   'enter.welcome': 'Boas-vindas ao Nexo',
   'enter.hint': 'Você entra como {email}. O link funciona uma vez só.',
   'enter.name': 'Seu nome, como o time conhece',
@@ -164,6 +170,12 @@ export const peoplePt = {
 export const peopleEn: Record<keyof typeof peoplePt, string> = {
   'login.link':
     'Open the sign-in link you received. Lost or expired? Ask whoever runs Nexo for another.',
+  'myLink.title': 'Sign in on another device',
+  'myLink.what':
+    'Make a link for your phone or another computer. It signs in as you, so do not send it to anyone.',
+  'myLink.get': 'Make a link',
+  'myLink.open':
+    'Open this link on the other device within 15 minutes. It works once and signs in as you.',
   'enter.welcome': 'Welcome to Nexo',
   'enter.hint': 'You sign in as {email}. The link works only once.',
   'enter.name': 'Your name, as the team knows you',
