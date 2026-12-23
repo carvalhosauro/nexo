@@ -1,6 +1,7 @@
 import type { FeatureCoverage, FeatureLink, Health } from '../decisions/coverage';
 import { DrawnIcon } from './icon';
 import type { View } from './layout';
+import { linePath } from './map-lines';
 import { ago, HEALTH_ICONS } from './parts';
 
 type Node = { id: number; x: number; y: number; r: number; label: string };
@@ -127,7 +128,8 @@ export function CoverageMap(props: {
       ))}
       {links.map(({ from, to, kind }) => {
         const [a, b] = [at.get(from), at.get(to)];
-        return a && b && <line class={kind} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+        const others = nodes.filter((n) => n !== a && n !== b);
+        return a && b && <path class={`link ${kind}`} d={linePath(a, b, others)} />;
       })}
       {groups.map((g) => (
         <>
