@@ -24,7 +24,7 @@ the same for a person and for an AI agent. An agent should also read [For agents
 ## Install
 
 ```sh
-git clone ADDRESS-OF-THIS-REPOSITORY nexo && cd nexo
+git clone https://github.com/carvalhosauro/nexo.git nexo && cd nexo
 ./nexo setup --url https://decisions.example.com --admin you@example.com
 ```
 
