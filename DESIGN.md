@@ -152,6 +152,23 @@ Keep applied filters visible as part of the search form. Float transient actions
 Use 240 ms ease-out to open and 150 ms ease-in to close. Respect reduced motion and keep native
 controls usable without scripts. Only offer Undo when the previous state can actually be restored.
 
+## Motion
+
+Motion says where something came from and what changed. It never makes anyone wait.
+
+- **Between pages** (`travel.js`, 260 ms): the menu and the bar stay. Going deeper (list, feature,
+  decision, versions) comes from the right, going back from the left, anything else fades. The
+  title of a line travels to become the title of its page. Browsers without page transitions
+  just change page.
+- **After an action:** the page keeps its height, the part that changed is tinted for about 1.6 s
+  and, for an approval, the check is drawn beside your name. The state only stands out when it
+  changed. `data-done` on the decision says which action it was.
+- **Messages:** 5 s, or 8 s with Undo, where a thin line shows the time left. Pointing at or
+  focusing the message pauses it.
+- **Charts** draw themselves the first time a page is opened in a tab, not on every visit.
+- **Slow pages:** a line at the top appears when a click has no answer after 300 ms.
+- **Controls** never change size when chosen. Under reduced motion all of this is still.
+
 ## Reference components
 
 The Nexo controls use Hono markup and native browser behavior. The following three

@@ -50,7 +50,7 @@ export function People({ view, d }: { view: View; d: DecisionView }) {
       {rows.length === 0 && <p class="soft">{t('face.nobody')}</p>}
       <ul class="people">
         {rows.map(({ person, stand }) => (
-          <li class={`face ${stand.tone}`}>
+          <li class={`face ${stand.tone}${person.id === view.person?.id ? ' you' : ''}`}>
             <Avatar person={person} />
             <strong>{person.name}</strong>
             <span>

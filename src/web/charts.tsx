@@ -110,11 +110,9 @@ function Column(props: { view: View; at: MonthCount; i: number; max: number; las
           />
         )}
       </svg>
-      {labelled && (
-        <text x={middle} y={base - size - 5} class="value">
-          {at.count}
-        </text>
-      )}
+      <text x={middle} y={base - size - 5} class={labelled ? 'value' : 'value quiet'}>
+        {at.count}
+      </text>
       <text x={middle} y={base + 15}>
         {monthName(view, at.month, 'short')}
       </text>

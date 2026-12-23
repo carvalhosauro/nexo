@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
+import { raw } from 'hono/html';
 import { atLeast, type Role, type Status } from '../decisions/types';
 import { isKey, type Key, type Lang, pickLang, t } from '../i18n';
 import type { Person } from '../people';
@@ -61,11 +62,16 @@ export const STATUSES: Status[] = [
 ];
 
 const versions = new Map<string, string>();
+/** Whether an address has the version of the file that is being served. */
+export const isCurrent = (name: Parameters<typeof asset>[0], version: string | undefined) =>
+  asset(name) === `/${name}?v=${version}`;
+
 /** The address changes with the content, so a new release never meets an old style or script. */
 export function asset(
   name:
     | 'styles.css'
     | 'app.js'
+    | 'travel.js'
     | 'panels.js'
     | 'pickers.js'
     | 'board.js'
@@ -324,6 +330,9 @@ const Workspace = ({ view, person, ...page }: Signed & Pinned & { title: string 
   </>
 );
 
+/** Page transitions start with the content in place. Hono's own `link` drops `blocking`. */
+const WHOLE_PAGE = raw('<link rel="expect" href="#content" blocking="render"/>');
+
 export function Layout({
   view,
   title,
@@ -346,6 +355,8 @@ export function Layout({
         </title>
         <link rel="stylesheet" href={asset('styles.css')} />
         <link rel="icon" href={asset('icon.svg')} type="image/svg+xml" />
+        {person && <script src={asset('travel.js')} />}
+        {person && WHOLE_PAGE}
         <script src={asset('app.js')} defer />
         {person && <script src={asset('panels.js')} defer />}
         {person && <script src={asset('pickers.js')} defer />}

@@ -29,7 +29,7 @@ import {
 } from './auth';
 import { decisionRoutes } from './decision-routes';
 import { formRoutes } from './form-routes';
-import { document, Layout, makeView, STATUSES, type View } from './layout';
+import { document, isCurrent, Layout, makeView, STATUSES, type View } from './layout';
 import { organizeRoutes } from './organize';
 import { overviewRoutes } from './overview';
 import { QueuePage } from './queue';
@@ -81,6 +81,7 @@ export function webRoutes(deps: Deps): Hono {
   for (const [name, type] of [
     ['styles.css', 'text/css'],
     ['app.js', 'text/javascript'],
+    ['travel.js', 'text/javascript'],
     ['panels.js', 'text/javascript'],
     ['pickers.js', 'text/javascript'],
     ['board.js', 'text/javascript'],
@@ -91,7 +92,9 @@ export function webRoutes(deps: Deps): Hono {
     app.get(`/${name}`, async (c) =>
       c.body(await file.text(), 200, {
         'content-type': `${type}; charset=utf-8`,
-        'cache-control': 'public, max-age=300',
+        'cache-control': isCurrent(name, c.req.query('v'))
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=300',
       }),
     );
   }

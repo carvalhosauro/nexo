@@ -172,8 +172,22 @@ document.querySelector('.finder')?.addEventListener('click', (event) => {
   }
 });
 
+// A page that takes long to answer shows that the click was heard.
+const GIVE_UP_MS = 10_000;
+const root = document.documentElement;
+const settle = () => delete root.dataset.going;
+addEventListener('click', (event) => {
+  const link = event.target.closest('a[href]');
+  if (!link || event.defaultPrevented || modified(event)) return;
+  if (link.target || link.hasAttribute('download')) return;
+  if (link.origin !== location.origin || staysHere(link)) return;
+  root.dataset.going = '';
+  setTimeout(settle, GIVE_UP_MS);
+});
+
 // Coming back with the browser's button must not leave the forms locked.
 addEventListener('pageshow', () => {
+  settle();
   leaving = false;
   for (const form of document.querySelectorAll('form[data-sent]')) delete form.dataset.sent;
   for (const button of document.querySelectorAll('[aria-busy]'))

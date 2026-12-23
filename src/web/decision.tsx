@@ -249,7 +249,7 @@ export function DecisionPage({
       mark={<StatusBadge view={view} status={d.status} />}
       actions={actions}
     >
-      <article class="decision">
+      <article class="decision" data-done={view.done?.slice('done.'.length)}>
         <Heading view={view} d={d} />
         <Flash view={view} />
         {error && (

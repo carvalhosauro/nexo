@@ -111,13 +111,16 @@ if (menu?.showPopover) {
 }
 
 const toast = document.querySelector('#feedback .toast');
+let going = null;
 function notify(message, undo) {
   const action = toast.querySelector('[data-undo]');
   toast.querySelector('span').textContent = message;
   action.hidden = !undo;
   const dismiss = () => {
     if (toast.contains(document.activeElement)) origin.focus({ preventScroll: true });
-    toast.hidden = true;
+    if (reduced.matches) toast.hidden = true;
+    else going = toast.animate({ opacity: 0, translate: '0 0.5rem' }, 150);
+    if (going) going.onfinish = () => (toast.hidden = true);
   };
   const origin = document.activeElement;
   action.onclick = () => {
@@ -126,8 +129,10 @@ function notify(message, undo) {
   };
   toast.querySelector('[data-dismiss]').onclick = dismiss;
   document.querySelector('main .toast')?.remove();
+  going?.cancel();
+  going = null;
   toast.hidden = false;
-  for (const animation of toast.getAnimations()) animation.currentTime = 0;
+  for (const animation of toast.getAnimations({ subtree: true })) animation.currentTime = 0;
 }
 
 for (const button of document.querySelectorAll('[data-copy]')) {
@@ -179,8 +184,14 @@ if (theme) {
   theme.addEventListener('click', () => {
     const previous = root.dataset.theme;
     const next = getComputedStyle(root).colorScheme === 'dark' ? 'light' : 'dark';
-    apply(next);
-    notify(theme.dataset[next], () => apply(previous));
+    const fade = (change) =>
+      document.startViewTransition && !reduced.matches
+        ? document.startViewTransition(change)
+        : change();
+    fade(() => {
+      apply(next);
+      notify(theme.dataset[next], () => fade(() => apply(previous)));
+    });
   });
 }
 

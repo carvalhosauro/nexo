@@ -308,6 +308,7 @@
   }
 
   .toast {
+    --stay: 5s;
     position: fixed;
     inset: auto 1rem max(1.25rem, env(safe-area-inset-bottom));
     z-index: 3;
@@ -322,10 +323,13 @@
     box-shadow: var(--lift);
     animation:
       rise 0.24s ease-out,
-      leave 0.16s ease-in 6s forwards;
+      leave 0.16s ease-in var(--stay) forwards;
   }
 
-  .heading:has(+ .toast) .status {
+  /* Only when the answer changed the state. */
+  [data-done="answered"] .heading .status,
+  [data-done="approved"] .heading .in_force,
+  [data-done="contested"] .heading .contested {
     animation: changed 1.6s ease-out;
   }
   @keyframes rise {
@@ -948,6 +952,9 @@
     letter-spacing: 0;
     color: var(--soft);
   }
+  .notice + .columns {
+    margin-top: 1.25rem;
+  }
   .was {
     color: var(--soft);
   }
@@ -1306,6 +1313,13 @@
     font-size: 0.75rem;
     font-weight: 600;
   }
+  .quiet,
+  .months:has(.column:hover) .value {
+    opacity: 0;
+  }
+  .months .column:hover .value {
+    opacity: 1;
+  }
   .hit {
     fill: transparent;
   }
@@ -1428,6 +1442,7 @@
     margin-top: 0.625rem;
   }
   .tag {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -1453,10 +1468,29 @@
     border-color: var(--link);
     background: var(--active);
     color: var(--link);
-    font-weight: 600;
+  }
+  /* The mark sits on the picture, so the chip keeps its size. */
+  .tag::after {
+    content: "✓" / "";
+    position: absolute;
+    left: 1.25rem;
+    bottom: 0.125rem;
+    display: grid;
+    place-items: center;
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--action);
+    box-shadow: 0 0 0 2px var(--active);
+    color: var(--on-action);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1;
+    scale: 0;
+    transition: scale 150ms ease-out;
   }
   .tag:has(:checked)::after {
-    content: "✓" / "";
+    scale: 1;
   }
   .tag:has(:focus-visible) {
     outline: 2px solid var(--link);
@@ -2915,6 +2949,7 @@
     transition-timing-function: ease-out;
   }
   .floating,
+  .menu-options,
   .account-options {
     opacity: 0;
     transform: scale(0.94);
@@ -2927,15 +2962,20 @@
   .account-options {
     transform-origin: bottom center;
   }
+  .menu-options {
+    transform-origin: top right;
+  }
   @media (max-width: 55rem) {
     .account-options {
       transform-origin: top right;
     }
   }
+  .menu::details-content,
   .account::details-content {
     transition: content-visibility var(--exit) allow-discrete;
   }
   .floating:popover-open,
+  .menu[open] .menu-options,
   .account[open] .account-options {
     opacity: 1;
     transform: none;
@@ -2947,6 +2987,7 @@
       opacity: 0;
     }
     .floating:popover-open,
+    .menu[open] .menu-options,
     .account[open] .account-options {
       opacity: 0;
       transform: scale(0.94);
@@ -3057,16 +3098,6 @@
   }
   .login-art img {
     animation: settle 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  }
-  .decision .heading,
-  .decision .content {
-    animation: enter-detail var(--enter) backwards;
-  }
-  @keyframes enter-detail {
-    from {
-      opacity: 0;
-      transform: translateX(10px);
-    }
   }
   .login-art div,
   .notice {
@@ -3497,6 +3528,9 @@
       top: calc(var(--top) + 1rem);
       align-self: start;
       max-height: calc(100dvh - var(--top) - 2rem);
+      /* Room for a highlight around a line. */
+      margin-right: -0.5rem;
+      padding-right: 0.5rem;
       overflow-y: auto;
     }
   }
@@ -3570,6 +3604,198 @@
   }
 }
 
+/* From one page to the next, and what changed on it. */
+@layer travel {
+  .sidebar {
+    view-transition-name: sidebar;
+  }
+  .workspace > .bar {
+    view-transition-name: bar;
+  }
+  main .toast {
+    view-transition-name: toast;
+  }
+  @media (max-width: 55rem) {
+    .context.pinned {
+      view-transition-name: bar;
+    }
+  }
+  /* The next click never waits for the movement. */
+  ::view-transition {
+    background: var(--paper);
+    pointer-events: none;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  ::view-transition-old(root) {
+    animation: go 90ms ease-in both;
+  }
+  ::view-transition-new(root) {
+    animation: come 200ms 40ms ease-out both;
+  }
+  ::view-transition-old(title),
+  ::view-transition-new(title) {
+    width: auto;
+    height: 100%;
+    object-fit: none;
+    object-position: left top;
+    overflow: clip;
+  }
+  /* The two titles differ in size, so the old one leaves before they show double. */
+  ::view-transition-old(title) {
+    animation: go 60ms ease-in both;
+  }
+  :root:active-view-transition-type(deeper) {
+    --step: 1.25rem;
+  }
+  :root:active-view-transition-type(back) {
+    --step: -1.25rem;
+  }
+  @keyframes go {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes come {
+    from {
+      opacity: 0;
+      transform: translateX(var(--step, 0));
+    }
+  }
+
+  /* A click whose page is late to come. */
+  :root[data-going]::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 9;
+    height: 3px;
+    background: var(--action);
+    transform: scaleX(0);
+    transform-origin: left;
+    animation: late 6s 300ms cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  }
+  @keyframes late {
+    to {
+      transform: scaleX(0.92);
+    }
+  }
+
+  /* The answer just given: the mark is drawn where it now stands. */
+  .face {
+    border-radius: var(--radius);
+  }
+  :is([data-done="approved"], [data-done="acknowledged"], [data-done="contested"]) .you,
+  [data-done="tagged"] .people,
+  [data-done="rationale"] .why,
+  [data-done="recorded"] .was,
+  [data-done="saved"] .side .facts {
+    border-radius: var(--radius);
+    animation: noticed 1.6s 200ms ease-out backwards;
+  }
+  @keyframes noticed {
+    from,
+    45% {
+      background: var(--active);
+      box-shadow: 0 0 0 0.5rem var(--active);
+    }
+  }
+  :is([data-done="approved"], [data-done="acknowledged"]) .you .icon {
+    stroke-dasharray: 24;
+    animation: draw 420ms 320ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 24;
+    }
+  }
+
+  /* Charts, the first time they are seen. */
+  :root[data-fresh] .months .mark {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: grow 480ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  :root[data-fresh] :is(.split, .coverage-bar) {
+    animation: fill 480ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes fill {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+  }
+  .months :is(.mark, .value),
+  .split rect {
+    transition:
+      fill 150ms,
+      opacity 150ms;
+  }
+  /* Pointing at a state in the legend picks its part of the bar. */
+  .card:has(.legend .in_force a:hover) .split rect:not(.fill-in_force, .gap),
+  .card:has(.legend .awaiting a:hover) .split rect:not(.fill-awaiting, .gap),
+  .card:has(.legend .open a:hover) .split rect:not(.fill-open, .gap),
+  .card:has(.legend .contested a:hover) .split rect:not(.fill-contested, .gap),
+  .card:has(.legend .superseded a:hover) .split rect:not(.fill-superseded, .gap),
+  .card:has(.legend .revoked a:hover) .split rect:not(.fill-revoked, .gap) {
+    opacity: 0.25;
+  }
+
+  /* Undo stays longer, and shows for how long. */
+  .toast:has([data-undo]:not([hidden])) {
+    --stay: 8s;
+    overflow: hidden;
+  }
+  .toast:is(:hover, :focus-within)::after {
+    animation-play-state: paused;
+  }
+  .toast:has([data-undo]:not([hidden]))::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: currentColor;
+    opacity: 0.5;
+    transform-origin: left;
+    animation: drain var(--stay) linear forwards;
+  }
+  @keyframes drain {
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  /* The bar parts from the page once something is under it. */
+  @supports (animation-timeline: scroll()) {
+    .workspace > .bar,
+    .context.pinned {
+      animation: part linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 3rem;
+    }
+    @keyframes part {
+      from {
+        box-shadow: none;
+      }
+      to {
+        box-shadow: 0 6px 16px -10px #0004;
+      }
+    }
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 @layer reduced {
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -3595,7 +3821,7 @@
       transform: none;
     }
     .toast {
-      animation: leave 1ms 6s forwards;
+      animation: leave 1ms var(--stay) forwards;
     }
     .toast:is(:hover, :focus-within) {
       animation-play-state: paused;
