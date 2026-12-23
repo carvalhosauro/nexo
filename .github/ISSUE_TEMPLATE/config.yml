@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea to discuss
+    url: https://github.com/carvalhosauro/nexo/discussions
+    about: Ask how to do something, or talk about an idea before it becomes a request.
+  - name: Security problem
+    url: https://github.com/carvalhosauro/nexo/security/advisories/new
+    about: Report it in private. Please do not open an issue.
