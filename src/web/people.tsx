@@ -1,3 +1,4 @@
+import { mayLink } from '../auth/links';
 import { atLeast, ROLES, type Role } from '../decisions/types';
 import type { Person } from '../people';
 import { Avatar } from './avatar';
@@ -49,6 +50,37 @@ function InviteForm({ view, sent }: { view: View; sent: Invite }) {
     </form>
   );
 }
+
+export type Entry = { person: Person; url: string };
+
+/** Links that sign people in. They are shown once: the server keeps only their fingerprint. */
+function Entries({ view, entries }: { view: View; entries: Entry[] }) {
+  const { t } = view;
+  return (
+    <section class="entries" aria-labelledby="entries">
+      <h2 id="entries">{t('enter.links')}</h2>
+      <p class="soft">{t('enter.linksHint')}</p>
+      <ul>
+        {entries.map(({ person, url }) => (
+          <li>
+            <strong>{person.name}</strong>
+            <Copy view={view} text={t('enter.message', { url })} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const LinkButton = ({ view, p, entered }: { view: View; p: Person; entered: boolean }) =>
+  view.person && mayLink(view.person, p, entered) ? (
+    <form method="post" action="/admin/people/link">
+      <input type="hidden" name="person" value={p.id} />
+      <button type="submit" class="second">
+        <Icon name="link" /> {view.t('enter.get')}
+      </button>
+    </form>
+  ) : null;
 
 function Message({ view, url }: { view: View; url: string }) {
   const { t } = view;
@@ -111,7 +143,8 @@ function Access({ view, p }: { view: View; p: Person }) {
   );
 }
 
-function PersonRow({ view, p, entered }: { view: View; p: Person; entered: boolean }) {
+function PersonRow(props: { view: View; p: Person; entered: boolean; links: boolean }) {
+  const { view, p, entered, links } = props;
   const { t } = view;
   return (
     <li class={`row person${p.active ? '' : ' off'}`}>
@@ -124,6 +157,7 @@ function PersonRow({ view, p, entered }: { view: View; p: Person; entered: boole
           {!entered && p.active && <span class="pending">{t('people.waiting')}</span>}
         </p>
       </div>
+      {links && <LinkButton {...{ view, p, entered }} />}
       {may(view, 'admin') ? (
         <Access view={view} p={p} />
       ) : (
@@ -138,16 +172,22 @@ export function PeopleList(props: {
   everyone: Person[];
   waiting: Set<number>;
   url: string;
+  /** Whether people get in with links. */
+  links: boolean;
+  entries?: Entry[];
   sent?: Invite;
 }) {
-  const { view, everyone, waiting, url } = props;
+  const { view, everyone, waiting, url, links, entries = [] } = props;
   const { t } = view;
   const sent = props.sent ?? { text: '', role: 'member', problems: [] };
-  const open = sent.problems.length > 0 || everyone.length < 2 || view.done === 'done.invited';
+  const open =
+    entries.length === 0 &&
+    (sent.problems.length > 0 || everyone.length < 2 || view.done === 'done.invited');
   const active = everyone.filter((p) => p.active);
   return (
     <>
       <p class="soft">{t('people.hint')}</p>
+      {entries.length > 0 && <Entries view={view} entries={entries} />}
       <details class="invite" open={open}>
         <summary class="button">
           <Icon name="new" />
@@ -155,7 +195,7 @@ export function PeopleList(props: {
         </summary>
         <div class="invite-panel">
           <InviteForm view={view} sent={sent} />
-          <Message view={view} url={url} />
+          {!links && <Message view={view} url={url} />}
         </div>
       </details>
       <ul class="tally">
@@ -167,7 +207,7 @@ export function PeopleList(props: {
       </ul>
       <ul class="rows">
         {everyone.map((p) => (
-          <PersonRow view={view} p={p} entered={!waiting.has(p.id)} />
+          <PersonRow view={view} p={p} entered={!waiting.has(p.id)} links={links} />
         ))}
       </ul>
     </>

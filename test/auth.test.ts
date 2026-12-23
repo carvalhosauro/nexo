@@ -191,5 +191,5 @@ test('dev login never runs in production', () => {
   };
   expect(loadEnv(env).devLogin).toBe(true);
   expect(() => loadEnv({ ...env, NODE_ENV: 'production' })).toThrow('DEV_LOGIN');
-  expect(() => loadEnv({ ...env, DEV_LOGIN: '' })).toThrow('GOOGLE_CLIENT_ID');
+  expect(loadEnv({ ...env, DEV_LOGIN: '' }).signIn).toBe('link');
 });

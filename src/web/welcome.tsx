@@ -54,16 +54,24 @@ export function Starter({ view, env, steps }: { view: View; env: Env; steps: Ste
 
 function AgentHelp({ view, env }: { view: View; env: Env }) {
   const { t } = view;
-  if (!env.pluginRepo) {
-    return <p>{t(may(view, 'admin') ? 'welcome.agentSet' : 'welcome.agentAsk')}</p>;
-  }
   return (
     <>
+      <h3>Claude Code</h3>
       <p>{t('welcome.agentHow')}</p>
-      <Copy view={view} text={`/plugin marketplace add ${env.pluginRepo}`} />
-      <Copy view={view} text="/plugin install decision-tracker@decision-tracker" />
-      <p>{t('welcome.agentServer')}</p>
-      <Copy view={view} text={env.publicUrl} />
+      <Copy
+        view={view}
+        text={[
+          `claude plugin marketplace add ${env.publicUrl}/plugin.git`,
+          'claude plugin install decision-tracker@decision-tracker',
+        ].join('\n')}
+      />
+      <h3>Claude Desktop</h3>
+      <p>
+        {t('welcome.agentDesktop')}{' '}
+        <a href="/nexo.mcpb" download>
+          nexo.mcpb
+        </a>
+      </p>
       <p class="soft">{t('welcome.agentThen')}</p>
     </>
   );

@@ -1,5 +1,6 @@
 import { strToU8, zipSync } from 'fflate';
 import { Hono, type Context as Http } from 'hono';
+import { createLink } from '../auth/links';
 import type { Db } from '../db/client';
 import { REDACTABLE, redactRevision } from '../decisions/redact';
 import { type Actor, assertRole, ROLES, type Role } from '../decisions/types';
@@ -13,7 +14,7 @@ import { chosen } from './form-values';
 import { readInvites } from './invites';
 import { document, Layout, may, type View } from './layout';
 import { Flash } from './parts';
-import { PeopleList } from './people';
+import { type Entry, PeopleList } from './people';
 
 function Frame({ view, title, children }: { view: View; title: Key; children?: unknown }) {
   const { t } = view;
@@ -99,10 +100,14 @@ export function adminRoutes({ db, env }: Deps): Hono<WebVars> {
   });
   const back = (c: Http, page: string, done: Key) => c.redirect(`/admin/${page}?done=${done}`);
 
-  const peoplePage = async (c: Http<WebVars>, sent?: Parameters<typeof PeopleList>[0]['sent']) => {
+  const links = env.signIn === 'link';
+  const peoplePage = async (
+    c: Http<WebVars>,
+    over: Partial<Pick<Parameters<typeof PeopleList>[0], 'sent' | 'entries'>> = {},
+  ) => {
     const view = c.get('view');
     const [everyone, waiting] = await Promise.all([listPeople(db), neverSignedIn(db)]);
-    const props = { view, everyone, waiting, url: env.publicUrl, ...(sent ? { sent } : {}) };
+    const props = { view, everyone, waiting, links, url: env.publicUrl, ...over };
     return document(
       <Frame view={view} title="admin.people">
         <PeopleList {...props} />
@@ -122,9 +127,28 @@ export function adminRoutes({ db, env }: Deps): Hono<WebVars> {
     const text = file instanceof File && file.size > 0 ? await file.text() : pasted;
     const role = roleOf(form.get('role') ?? 'member');
     const { invites, problems } = readInvites(c.get('view'), env, text);
-    if (problems.length) return c.html(await peoplePage(c, { text, role, problems }), 422);
+    if (problems.length)
+      return c.html(await peoplePage(c, { sent: { text, role, problems } }), 422);
     await invitePeople(db, actor, invites, role);
-    return back(c, 'people', 'done.invited');
+    if (!links) return back(c, 'people', 'done.invited');
+    return showLinks(c, await waitingAmong(invites.map((x) => x.email.toLowerCase())));
+  });
+
+  /** Who was just invited and has not come in yet, themselves included when invited again. */
+  async function waitingAmong(emails: string[]): Promise<number[]> {
+    const [everyone, waiting] = await Promise.all([listPeople(db), neverSignedIn(db)]);
+    return everyone.filter((p) => waiting.has(p.id) && emails.includes(p.email)).map((p) => p.id);
+  }
+  /** The links are in the answer itself: they must not be in an address or be shown again. */
+  async function showLinks(c: Http<WebVars>, ids: number[]) {
+    const entries: Entry[] = [];
+    for (const id of ids) entries.push(await createLink(db, env, c.get('actor'), id));
+    c.header('Cache-Control', 'no-store');
+    return c.html(await peoplePage(c, { entries }));
+  }
+  app.post('/people/link', async (c) => {
+    const form = await c.req.formData();
+    return showLinks(c, [chosen(String(form.get('person')), 'person')]);
   });
 
   app.get('/export', async (c) => {

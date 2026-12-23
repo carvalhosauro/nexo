@@ -7,6 +7,7 @@ import { DomainError } from '../decisions/types';
 import type { Deps } from '../deps';
 import { webRoutes } from '../web/routes';
 import { apiRoutes } from './api';
+import { pluginRoutes } from './plugin';
 import { STATUS } from './status';
 
 const isApi = (c: Context) => c.req.path.startsWith('/api/');
@@ -33,6 +34,7 @@ export function createApp(deps: Deps): Hono {
     return c.text(ok ? 'ok' : 'database unavailable', ok ? 200 : 503);
   });
   app.route('/api/v1', apiRoutes(deps));
+  app.route('/', pluginRoutes(deps.env.publicUrl));
   app.route('/', chatRoutes(deps));
   if (!deps.env.chat) app.post('/webhooks/google-chat', (c) => c.body(null, 404));
   app.route('/', webRoutes(deps));

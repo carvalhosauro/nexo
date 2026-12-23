@@ -5,7 +5,7 @@ import { people, sessions } from '../db/schema';
 import type { Person } from '../people';
 
 export type SessionKind = 'web' | 'cli';
-export type Session = { person: Person; kind: SessionKind };
+export type Session = { person: Person; kind: SessionKind; expiresAt: Date };
 
 const DAYS: Record<SessionKind, number> = { web: 30, cli: 90 };
 
@@ -21,7 +21,7 @@ export async function createSession(db: Db, personId: number, kind: SessionKind)
 
 export async function readSession(db: Db, token: string): Promise<Session | null> {
   const [row] = await db
-    .select({ person: people, kind: sessions.kind })
+    .select({ person: people, kind: sessions.kind, expiresAt: sessions.expiresAt })
     .from(sessions)
     .innerJoin(people, eq(people.id, sessions.personId))
     .where(
@@ -33,6 +33,18 @@ export async function readSession(db: Db, token: string): Promise<Session | null
       ),
     );
   return row ?? null;
+}
+
+/** Gives a session in use its full time again, once half of it is gone. True when it did. */
+export async function keepSession(db: Db, token: string, session: Session): Promise<boolean> {
+  const full = DAYS[session.kind] * 86_400_000;
+  if (session.expiresAt.getTime() - Date.now() > full / 2) return false;
+  const expiresAt = new Date(Date.now() + full);
+  await db
+    .update(sessions)
+    .set({ expiresAt })
+    .where(eq(sessions.tokenHash, hash(token)));
+  return true;
 }
 
 export async function endSession(db: Db, token: string): Promise<void> {

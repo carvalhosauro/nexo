@@ -101,10 +101,10 @@
     {
       "comment": "main",
       "from": {
-        "path": "^src/main\\.ts$"
+        "path": "^src/(main|sign-in-link)\\.ts$"
       },
       "to": {
-        "path": "^src/jobs/|^src/http/|^src/chat/|^src/(decisions/|(people|taxonomy|audit|export|export-markdown|deps)\\.ts$)|^src/db/|^src/(env|dates|decisions/types)\\.ts$|^src/i18n"
+        "path": "^src/auth/|^src/jobs/|^src/http/|^src/chat/|^src/(decisions/|(people|taxonomy|audit|export|export-markdown|deps)\\.ts$)|^src/db/|^src/(env|dates|decisions/types)\\.ts$|^src/i18n"
       }
     }
   ],

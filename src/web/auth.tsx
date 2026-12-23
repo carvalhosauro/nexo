@@ -3,7 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { confirmDevice } from '../auth/device';
 import { admit, authUrl, type Identity, identify } from '../auth/google';
 import { GOOGLE_CERTS, googleKeys } from '../auth/google-jwt';
-import { createSession, endSession, newToken, readSession } from '../auth/sessions';
+import { createSession, endSession, keepSession, newToken, readSession } from '../auth/sessions';
 import { countQueue, myQueue } from '../decisions/lists';
 import { type Actor, DomainError } from '../decisions/types';
 import type { Deps } from '../deps';
@@ -16,6 +16,7 @@ export type WebVars = { Variables: { person: Person; actor: Actor; view: View } 
 
 export const SESSION = 'dt_session';
 const FLOW = 'dt_oauth';
+const WEB_SECONDS = 30 * 86_400;
 
 const cookie = (env: Env, maxAge: number) =>
   ({
@@ -41,16 +42,34 @@ export function localPath(to: string | undefined): string {
   return inside ? url.pathname + url.search : '/';
 }
 
+/** Starts the session. The first time, people land on the first steps. */
+export async function signIn(
+  c: Context,
+  { db, env }: Pick<Deps, 'db' | 'env'>,
+  person: Person,
+  to: string,
+) {
+  setCookie(c, SESSION, await createSession(db, person.id, 'web'), cookie(env, WEB_SECONDS));
+  const target = localPath(to);
+  // A link someone sent goes first: they came for that.
+  return c.redirect(target === '/' && !person.welcomedAt ? '/welcome' : target);
+}
+
 export const requireSession =
   ({ db, env }: Deps): MiddlewareHandler<WebVars> =>
   async (c, next) => {
-    const session = await readSession(db, getCookie(c, SESSION) ?? '');
+    const token = getCookie(c, SESSION) ?? '';
+    const session = await readSession(db, token);
     if (session?.kind !== 'web') {
       const url = new URL(c.req.url);
       const to = c.req.method === 'GET' ? url.pathname + url.search : '/';
       return c.redirect(`/login?to=${encodeURIComponent(to)}`);
     }
     const { person } = session;
+    // With Google, signing in again proves the account still exists. A link would have to be asked for.
+    if (env.signIn === 'link' && (await keepSession(db, token, session))) {
+      setCookie(c, SESSION, token, cookie(env, WEB_SECONDS));
+    }
     c.set('person', person);
     c.set('actor', { personId: person.id, role: person.role, via: 'web' });
     const waiting = c.req.method === 'GET' ? countQueue(await myQueue(db, person.id)) : 0;
@@ -66,10 +85,7 @@ export function authRoutes(deps: Deps): Hono {
   async function finish(c: Context, who: Identity | null, to: string) {
     const person = who && (await admit(db, env, who));
     if (!person) throw new DomainError('forbidden', 'Esta conta não tem acesso');
-    setCookie(c, SESSION, await createSession(db, person.id, 'web'), cookie(env, 30 * 86_400));
-    const target = localPath(to);
-    // A link someone sent goes first: they came for that.
-    return c.redirect(target === '/' && !person.welcomedAt ? '/welcome' : target);
+    return signIn(c, deps, person, to);
   }
 
   app.get('/login', (c) => {
@@ -113,6 +129,8 @@ export function authRoutes(deps: Deps): Hono {
                   {t('login.dev')}
                 </small>
               </form>
+            ) : env.signIn === 'link' ? (
+              <p class="notice">{t('login.link')}</p>
             ) : (
               <a class="button" href={`/auth/google?to=${encodeURIComponent(to)}`}>
                 {t('login.google')} <Icon name="arrow" />
@@ -137,21 +155,24 @@ export function authRoutes(deps: Deps): Hono {
     return c.redirect(`/login?to=${encodeURIComponent(localPath(String(form.to ?? '/')))}`);
   });
 
-  app.get('/auth/google', (c) => {
-    const [state, nonce] = [newToken(), newToken()];
-    const flow = JSON.stringify({ state, nonce, to: localPath(c.req.query('to')) });
-    setCookie(c, FLOW, flow, cookie(env, 600));
-    return c.redirect(authUrl(env, state, nonce));
-  });
+  if (env.signIn === 'google') {
+    app.get('/auth/google', (c) => {
+      const [state, nonce] = [newToken(), newToken()];
+      const flow = JSON.stringify({ state, nonce, to: localPath(c.req.query('to')) });
+      setCookie(c, FLOW, flow, cookie(env, 600));
+      return c.redirect(authUrl(env, state, nonce));
+    });
 
-  app.get('/auth/google/callback', async (c) => {
-    const flow = JSON.parse(getCookie(c, FLOW) ?? '{}') as Record<string, string | undefined>;
-    deleteCookie(c, FLOW, { path: '/' });
-    const code = c.req.query('code');
-    const valid = flow.state && flow.nonce && flow.state === c.req.query('state');
-    const who = valid && code ? await identify(env, keys, code, flow.nonce ?? '', fetchImpl) : null;
-    return finish(c, who, flow.to ?? '/');
-  });
+    app.get('/auth/google/callback', async (c) => {
+      const flow = JSON.parse(getCookie(c, FLOW) ?? '{}') as Record<string, string | undefined>;
+      deleteCookie(c, FLOW, { path: '/' });
+      const code = c.req.query('code');
+      const valid = flow.state && flow.nonce && flow.state === c.req.query('state');
+      const who =
+        valid && code ? await identify(env, keys, code, flow.nonce ?? '', fetchImpl) : null;
+      return finish(c, who, flow.to ?? '/');
+    });
+  }
 
   if (env.devLogin) {
     app.post('/auth/dev', async (c) => {

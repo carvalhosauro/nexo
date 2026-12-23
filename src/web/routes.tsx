@@ -28,6 +28,7 @@ import {
   type WebVars,
 } from './auth';
 import { decisionRoutes } from './decision-routes';
+import { enterRoutes } from './enter';
 import { formRoutes } from './form-routes';
 import { document, isCurrent, Layout, makeView, STATUSES, type View } from './layout';
 import { organizeRoutes } from './organize';
@@ -101,6 +102,7 @@ export function webRoutes(deps: Deps): Hono {
 
   app.use(csrf({ origin }));
   app.route('/', authRoutes(deps));
+  if (env.signIn === 'link') app.route('/', enterRoutes(deps));
 
   const web = new Hono<WebVars>();
   web.use(requireSession(deps));

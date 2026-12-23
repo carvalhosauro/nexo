@@ -9,7 +9,7 @@ import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
 
 let db: Db;
 let app: ReturnType<typeof testApp>;
-const env = testEnv({ DEV_LOGIN: '1', PLUGIN_REPO: 'acme/nexo' });
+const env = testEnv({ DEV_LOGIN: '1' });
 
 beforeAll(async () => {
   db = await testDb();
@@ -46,7 +46,7 @@ test('the steps follow the profile and what was already done', async () => {
   const asMember = await webClient(app, db, member.id);
   const before = await text(asMember.get('/welcome'));
   expect(before).toContain('Olá, Ana');
-  expect(before).toContain('/plugin marketplace add acme/nexo');
+  expect(before).toContain(`claude plugin marketplace add ${BASE}/plugin.git`);
   expect(before).toContain('0 de 2');
   expect(before).not.toContain('/admin/');
   await createSession(db, member.id, 'cli');
@@ -61,7 +61,7 @@ test('the steps follow the profile and what was already done', async () => {
   const reader = await makePerson(db, { name: 'Lia', role: 'reader' });
   const seen = await text((await webClient(app, db, reader.id)).get('/welcome'));
   expect(seen).toContain('Leitor');
-  expect(seen).not.toContain('/plugin marketplace');
+  expect(seen).not.toContain('plugin marketplace');
   expect(seen).not.toContain('href="/new"');
 
   const manager = await makePerson(db, { name: 'Gil', role: 'manager' });

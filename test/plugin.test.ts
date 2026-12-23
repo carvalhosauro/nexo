@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { unzipSync } from 'fflate';
 import pkg from '../package.json';
-import { bundle } from '../scripts/build-desktop';
+import { desktopBundle } from '../src/http/plugin';
 
 const json = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
 
@@ -90,7 +90,7 @@ test('the plugin ships the import skill', async () => {
 });
 
 test('the desktop bundle holds its manifest and the same server', async () => {
-  const files = unzipSync(await bundle());
+  const files = unzipSync(desktopBundle());
   expect(Object.keys(files).sort()).toEqual(['manifest.json', 'server/cli.mjs']);
   const manifest = JSON.parse(new TextDecoder().decode(files['manifest.json']));
   expect(files[manifest.server.entry_point]).toEqual(

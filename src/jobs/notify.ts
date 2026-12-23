@@ -123,6 +123,7 @@ export async function sendDue(
 /** Forgets codes and keys that no longer serve. */
 export async function cleanUp(db: Db): Promise<void> {
   await db.execute(sql`delete from chat_links where expires_at < now()`);
+  await db.execute(sql`delete from entry_links where expires_at < now()`);
   await db.execute(sql`delete from device_codes where expires_at < now()`);
   await db.execute(sql`delete from sessions where expires_at < now() - interval '30 days'`);
   await db.execute(sql`delete from idempotency_keys where created_at < now() - interval '7 days'`);

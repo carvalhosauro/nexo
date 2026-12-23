@@ -1,5 +1,15 @@
 /** Texts about people, profiles, administration and the first steps, in both languages. */
 export const peoplePt = {
+  'login.link':
+    'Abra o link de entrada que você recebeu. Perdeu ou expirou? Peça outro a quem administra o Nexo.',
+  'enter.welcome': 'Boas-vindas ao Nexo',
+  'enter.hint': 'Você entra como {email}. O link funciona uma vez só.',
+  'enter.name': 'Seu nome, como o time conhece',
+  'enter.get': 'Link de entrada',
+  'enter.links': 'Links de entrada',
+  'enter.linksHint':
+    'Envie cada link só para a própria pessoa: quem abrir entra como ela. Vale por 7 dias, uma vez, e não aparece de novo aqui.',
+  'enter.message': 'Este é o seu acesso ao Nexo, onde ficam as decisões do produto: {url}',
   'admin.confirmDeactivate': 'Desativar o acesso de {name}?',
   'admin.confirmDemote': 'Remover as permissões de administrador de {name}?',
   'admin.confirmRedact': 'Ocultar os campos selecionados em definitivo?',
@@ -59,12 +69,10 @@ export const peoplePt = {
   'welcome.agent': 'Conecte seu agente de IA',
   'welcome.agentWhy':
     'Ele consulta as decisões antes de mexer no código e propõe novas. Nunca aprova por você.',
-  'welcome.agentHow': 'No Claude Code, rode um comando de cada vez:',
-  'welcome.agentServer': 'Quando ele pedir o endereço do servidor, use:',
+  'welcome.agentHow': 'Cole no terminal. O endereço deste servidor já vai junto.',
+  'welcome.agentDesktop': 'Baixe a extensão e abra com o Claude Desktop:',
   'welcome.agentThen':
     'Depois peça "o que já foi decidido sobre…". Na primeira vez, ele mostra um código para você confirmar aqui. Precisa do Node.js 18 ou mais novo.',
-  'welcome.agentAsk': 'Peça o endereço do plugin a quem administra o Nexo.',
-  'welcome.agentSet': 'Falta informar PLUGIN_REPO no servidor para os comandos aparecerem aqui.',
   'welcome.record': 'Registre uma decisão recente',
   'welcome.recordWhy': 'Pense na última reunião: o que ficou combinado, e por quê?',
   'welcome.chat': 'Receba avisos no Google Chat',
@@ -154,6 +162,16 @@ export const peoplePt = {
 } as const;
 
 export const peopleEn: Record<keyof typeof peoplePt, string> = {
+  'login.link':
+    'Open the sign-in link you received. Lost or expired? Ask whoever runs Nexo for another.',
+  'enter.welcome': 'Welcome to Nexo',
+  'enter.hint': 'You sign in as {email}. The link works only once.',
+  'enter.name': 'Your name, as the team knows you',
+  'enter.get': 'Sign-in link',
+  'enter.links': 'Sign-in links',
+  'enter.linksHint':
+    'Send each link only to that person: whoever opens it signs in as them. It lasts 7 days, works once, and is not shown here again.',
+  'enter.message': 'This is your access to Nexo, where the product decisions live: {url}',
   'admin.confirmDeactivate': 'Deactivate access for {name}?',
   'admin.confirmDemote': 'Remove admin privileges for {name}?',
   'admin.confirmRedact': 'Permanently hide the selected fields?',
@@ -214,12 +232,10 @@ export const peopleEn: Record<keyof typeof peoplePt, string> = {
   'welcome.agent': 'Connect your AI agent',
   'welcome.agentWhy':
     'It looks decisions up before touching the code and proposes new ones. It never approves for you.',
-  'welcome.agentHow': 'In Claude Code, run one command at a time:',
-  'welcome.agentServer': 'When it asks for the server address, use:',
+  'welcome.agentHow': 'Paste this in a terminal. The address of this server goes along.',
+  'welcome.agentDesktop': 'Download the extension and open it with Claude Desktop:',
   'welcome.agentThen':
     'Then ask "what was already decided about…". The first time, it shows a code for you to confirm here. It needs Node.js 18 or newer.',
-  'welcome.agentAsk': 'Ask whoever runs Nexo for the address of the plugin.',
-  'welcome.agentSet': 'Set PLUGIN_REPO on the server to see the commands here.',
   'welcome.record': 'Record a recent decision',
   'welcome.recordWhy': 'Think of the last meeting: what was agreed, and why?',
   'welcome.chat': 'Get notices in Google Chat',

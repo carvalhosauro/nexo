@@ -1,5 +1,11 @@
 {
-  "entry": ["src/cli/main.ts", "src/web/*.js", "scripts/*.ts", "plugin/hooks/*.mjs"],
+  "entry": [
+    "src/cli/main.ts",
+    "src/sign-in-link.ts",
+    "src/web/*.js",
+    "scripts/*.ts",
+    "plugin/hooks/*.mjs"
+  ],
   "ignore": ["plugin/dist/**"],
   "ignoreDependencies": ["dependency-cruiser", "jscpd", "oxlint"]
 }

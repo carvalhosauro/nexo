@@ -46,6 +46,14 @@ export const sessions = pgTable('sessions', {
   revokedAt: at('revoked_at'),
 });
 
+export const entryLinks = pgTable('entry_links', {
+  tokenHash: text('token_hash').primaryKey(),
+  personId: personId().notNull(),
+  createdAt: createdAt(),
+  expiresAt: at('expires_at').notNull(),
+  usedAt: at('used_at'),
+});
+
 export const deviceCodes = pgTable('device_codes', {
   deviceHash: text('device_hash').primaryKey(),
   userCode: text('user_code').notNull().unique(),

@@ -3458,6 +3458,25 @@
   }
 }
 
+@layer entries {
+  .entries {
+    margin-block: 1rem 2rem;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .entries h2 {
+    margin: 0;
+  }
+  .entries ul {
+    display: grid;
+    gap: 1rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
 /* What keeps its place while a long page scrolls. */
 @layer pinned {
   body {

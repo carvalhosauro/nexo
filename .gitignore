@@ -3,10 +3,13 @@ dist/
 coverage/
 !plugin/dist/
 .env
+.env.new
+backups/
 .models/
 .superpowers/
 .code-review-graph/
-.claude/
+.claude/*
+!.claude/skills/
 *.log
 .playwright-mcp/
 docs/images/*.webm

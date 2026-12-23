@@ -3,5 +3,8 @@
 !bun.lock
 !tsconfig.json
 !src
+!plugin
+!.claude-plugin
+!desktop
 !LICENSE
 !THIRD_PARTY_NOTICES.md

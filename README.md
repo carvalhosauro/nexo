@@ -78,23 +78,21 @@ invitation gets the profile in `DEFAULT_ROLE`. Only accounts of `ALLOWED_DOMAINS
 
 ## Connect the agents
 
-Set `PLUGIN_REPO` in `.env` and each person finds these commands ready to copy in **First steps**.
+Your server hands out the plugin itself, with its own address filled in. Nobody needs access to this
+repository. Each person needs Node.js 18 or later, and finds this ready to copy in **First steps**.
 
-Node.js 18 or later must be installed on each person's computer.
+**Claude Code.** In a terminal:
 
-**Claude Code.** Replace `OWNER/REPO` with where this repository lives:
-
+```sh
+claude plugin marketplace add https://decisions.example.com/plugin.git
+claude plugin install decision-tracker@decision-tracker
 ```
-/plugin marketplace add OWNER/REPO
-/plugin install decision-tracker@decision-tracker
-```
 
-Set the server address when asked. The first time the agent needs the server it shows a link and a
-code: open the link, check the code and confirm.
+The first time the agent needs the server it shows a link and a code: open the link, check the code and
+confirm. After updating the server, `claude plugin marketplace update` brings the new plugin.
 
-**Claude Desktop.** Run `bun run build:desktop`, share `dist/decision-tracker.mcpb`, and open it with
-Claude Desktop. It brings the tools, but not the session hook that makes Claude Code look decisions up
-on its own.
+**Claude Desktop.** Download `https://decisions.example.com/nexo.mcpb` and open it with Claude Desktop. It
+brings the tools, but not the session hook that makes Claude Code look decisions up on its own.
 
 What agents can do: search, read, propose decisions, replacements and revocations, create features and
 add links. What they cannot do: approve, contest or acknowledge. There is no tool for it, and the server

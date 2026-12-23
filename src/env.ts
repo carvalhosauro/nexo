@@ -28,10 +28,14 @@ const schema = z.object({
     .enum(['reader', 'member'])
     .or(z.literal('').transform(() => 'member' as const))
     .default('member'),
-  PLUGIN_REPO: z.string().trim().default(''),
   DEV_LOGIN: z.string().default(''),
   NODE_ENV: z.string().default(''),
 });
+
+const signInWith = (devLogin: boolean, google: boolean) => {
+  if (devLogin) return 'dev' as const;
+  return google ? ('google' as const) : ('link' as const);
+};
 
 export type Env = ReturnType<typeof loadEnv>;
 
@@ -41,7 +45,10 @@ export function loadEnv(source: Record<string, string | undefined>) {
   if (devLogin && v.NODE_ENV === 'production') {
     throw new Error('DEV_LOGIN lets anyone in and cannot be used with NODE_ENV=production');
   }
-  if (!devLogin && (!v.GOOGLE_CLIENT_ID || !v.GOOGLE_CLIENT_SECRET || !v.ALLOWED_DOMAINS.length)) {
+  const google = [v.GOOGLE_CLIENT_ID, v.GOOGLE_CLIENT_SECRET, v.ALLOWED_DOMAINS.join()];
+  // Half of the keys is a mistake. None of them means people get in with links.
+  const withGoogle = Boolean(google[0] || google[1]);
+  if (!devLogin && withGoogle && google.includes('')) {
     throw new Error('Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and ALLOWED_DOMAINS');
   }
   return {
@@ -52,7 +59,6 @@ export function loadEnv(source: Record<string, string | undefined>) {
     allowedDomains: v.ALLOWED_DOMAINS,
     adminEmails: v.ADMIN_EMAILS,
     defaultRole: v.DEFAULT_ROLE,
-    pluginRepo: v.PLUGIN_REPO,
     timezone: v.TIMEZONE,
     modelCacheDir: v.MODEL_CACHE_DIR,
     semanticSearch: v.SEMANTIC_SEARCH !== 'off',
@@ -64,5 +70,6 @@ export function loadEnv(source: Record<string, string | undefined>) {
           }
         : null,
     devLogin,
+    signIn: signInWith(devLogin, withGoogle),
   };
 }
