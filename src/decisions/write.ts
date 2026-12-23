@@ -24,7 +24,7 @@ import { ask, tellParticipants } from './notices';
 import { approverIdsOf, type DecisionRow, lock, revision, type Saved } from './records';
 import { settle } from './respond';
 import { reopenRequest } from './retirements';
-import { type Actor, DomainError, type Status } from './types';
+import { type Actor, assertRole, atLeast, DomainError, type Status } from './types';
 
 async function assertActive(tx: Db, ids: number[]): Promise<void> {
   if (ids.length === 0) return;
@@ -105,6 +105,7 @@ async function addRevision(tx: Db, actor: Actor, number: number, values: Content
 }
 
 export async function insertDecision(tx: Db, actor: Actor, input: DraftInput): Promise<Saved> {
+  assertRole(actor, 'member');
   const approverIds = input.approverIds.length ? input.approverIds : defaultApprovers(input);
   await assertActive(tx, [...approverIds, ...input.participantIds]);
   if (input.decidedBy && 'personId' in input.decidedBy) {
@@ -185,6 +186,7 @@ export async function reviseDecision(
   raw: DraftInput,
   baseRevisionId: number,
 ): Promise<Saved> {
+  assertRole(actor, 'member');
   const input = parse(draftSchema, raw);
   return db.transaction(async (tx) => {
     const row = await lock(tx, number);
@@ -220,6 +222,14 @@ export async function reviseDecision(
   });
 }
 
+/** Readers only say why when the decision is theirs: they made it, or they approve it. */
+async function assertMayExplain(tx: Db, actor: Actor, row: DecisionRow): Promise<void> {
+  if (atLeast(actor.role, 'member')) return;
+  const { decidedByPerson } = await revision(tx, row.currentRevisionId);
+  if (decidedByPerson === actor.personId) return;
+  if (!(await approverIdsOf(tx, row.id)).includes(actor.personId)) assertRole(actor, 'member');
+}
+
 export async function completeRationale(
   db: Db,
   actor: Actor,
@@ -230,6 +240,7 @@ export async function completeRationale(
   const rationale = parse(rationaleSchema, rawRationale);
   return db.transaction(async (tx) => {
     const row = await lock(tx, number);
+    await assertMayExplain(tx, actor, row);
     if (row.currentRevisionId !== baseRevisionId) {
       throw new DomainError('stale', 'Outra pessoa mudou esta decisão. Veja a versão atual.');
     }
@@ -264,6 +275,7 @@ export async function setApprovers(
   number: number,
   rawIds: number[],
 ): Promise<void> {
+  assertRole(actor, 'member');
   const ids = parse(personIds, rawIds);
   if (ids.length === 0) throw new DomainError('invalid', 'Indique ao menos um aprovador');
   return db.transaction(async (tx) => {
@@ -292,6 +304,7 @@ export async function updateMetadata(
   number: number,
   raw: MetadataPatch,
 ): Promise<void> {
+  assertRole(actor, 'member');
   const patch = parse(metadataSchema, raw);
   return db.transaction(async (tx) => {
     await lock(tx, number);

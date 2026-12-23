@@ -1,5 +1,5 @@
 import type { TimelineEntry } from '../decisions/timeline';
-import { Layout, type View } from './layout';
+import { Layout, may, type View } from './layout';
 import { Timeline } from './timeline';
 
 export function FeaturePage(props: {
@@ -9,6 +9,11 @@ export function FeaturePage(props: {
 }) {
   const { view, feature, entries } = props;
   const { t } = view;
+  const record = may(view, 'member') && (
+    <a class="button" href={`/new?feature=${feature.id}`}>
+      {t('search.record')}
+    </a>
+  );
   return (
     <Layout view={view} title={feature.name}>
       <header class="heading">
@@ -20,17 +25,13 @@ export function FeaturePage(props: {
       {entries.length === 0 ? (
         <section class="empty">
           <h2>{t('feature.empty')}</h2>
-          <a class="button" href={`/new?feature=${feature.id}`}>
-            {t('search.record')}
-          </a>
+          {record}
         </section>
       ) : (
         <section>
           <h2>{t('feature.timeline')}</h2>
           <Timeline view={view} entries={entries} />
-          <a class="button" href={`/new?feature=${feature.id}`}>
-            {t('search.record')}
-          </a>
+          {record}
         </section>
       )}
     </Layout>

@@ -4,7 +4,7 @@ import type { Db } from '../db/client';
 import { decisionLinks, externalLinks } from '../db/schema';
 import { linkSchema, parse } from './draft';
 import { lock } from './records';
-import { type Actor, DomainError, type LinkKind } from './types';
+import { type Actor, assertRole, DomainError, type LinkKind } from './types';
 
 export async function linkDecisions(
   db: Db,
@@ -13,6 +13,7 @@ export async function linkDecisions(
   to: number,
   kind: 'depends_on' | 'conflicts_with',
 ): Promise<void> {
+  assertRole(actor, 'member');
   if (from === to) throw new DomainError('invalid', 'Uma decisão não se liga a ela mesma');
   await db.transaction(async (tx) => {
     await lock(tx, from);
@@ -42,6 +43,7 @@ export async function unlinkDecisions(
   to: number,
   kind: 'depends_on' | 'conflicts_with',
 ): Promise<void> {
+  assertRole(actor, 'member');
   await db.transaction(async (tx) => {
     await lock(tx, from);
     const [a, b] = kind === 'conflicts_with' && from > to ? [to, from] : [from, to];
@@ -61,6 +63,7 @@ export async function addLink(
   number: number,
   raw: { kind: LinkKind; url: string },
 ): Promise<void> {
+  assertRole(actor, 'member');
   const link = parse(linkSchema, raw);
   await db.transaction(async (tx) => {
     await lock(tx, number);

@@ -67,7 +67,9 @@ export function authRoutes(deps: Deps): Hono {
     const person = who && (await admit(db, env, who));
     if (!person) throw new DomainError('forbidden', 'Esta conta não tem acesso');
     setCookie(c, SESSION, await createSession(db, person.id, 'web'), cookie(env, 30 * 86_400));
-    return c.redirect(localPath(to));
+    const target = localPath(to);
+    // A link someone sent goes first: they came for that.
+    return c.redirect(target === '/' && !person.welcomedAt ? '/welcome' : target);
   }
 
   app.get('/login', (c) => {

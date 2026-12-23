@@ -230,7 +230,7 @@ test('history shows each version and its answers', async () => {
 
 test('a merged feature leads to the one that took its place', async () => {
   const from = await makeFeature(db, { name: 'Vale' });
-  await mergeFeatures(db, actorOf(ana), from.id, featureId);
+  await mergeFeatures(db, actorOf({ ...ana, role: 'manager' }), from.id, featureId);
   const res = await web.get(`/f/${from.id}`);
   expect(res.headers.get('location')).toBe(`/f/${featureId}`);
 });

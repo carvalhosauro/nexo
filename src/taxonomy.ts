@@ -4,15 +4,15 @@ import { audit } from './audit';
 import type { Db } from './db/client';
 import { areas, decisions, featureAliases, features } from './db/schema';
 import { parse } from './decisions/draft';
-import { type Actor, DomainError } from './decisions/types';
-import { assertAdmin, listPeople } from './people';
+import { type Actor, assertRole, DomainError } from './decisions/types';
+import { listPeople } from './people';
 
 export type FeatureRef = { id: number; name: string; area: string };
 
 const nameSchema = z.string().trim().min(1).max(120);
 
 export async function createAreas(db: Db, actor: Actor, raw: string[]): Promise<void> {
-  assertAdmin(actor);
+  assertRole(actor, 'manager');
   const names = parse(z.array(nameSchema).max(200), raw);
   if (names.length === 0) return;
   await db.transaction(async (tx) => {
@@ -33,6 +33,7 @@ export async function createFeature(
   actor: Actor,
   input: { areaId: number; name: string; confirmed: boolean },
 ): Promise<{ created: FeatureRef } | { similar: FeatureRef[] }> {
+  assertRole(actor, 'member');
   const name = parse(nameSchema, input.name);
   return db.transaction(async (tx) => {
     const [area] = await tx.select().from(areas).where(eq(areas.id, input.areaId)).for('update');
@@ -75,6 +76,7 @@ export async function renameFeature(
   id: number,
   rawName: string,
 ): Promise<void> {
+  assertRole(actor, 'manager');
   const name = parse(nameSchema, rawName);
   await db.transaction(async (tx) => {
     const row = await liveRow(tx, id);
@@ -91,6 +93,7 @@ export async function mergeFeatures(
   fromId: number,
   intoId: number,
 ): Promise<void> {
+  assertRole(actor, 'manager');
   if (fromId === intoId) throw new DomainError('invalid', 'Escolha duas features diferentes');
   await db.transaction(async (tx) => {
     const from = await liveRow(tx, fromId);

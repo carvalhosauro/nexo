@@ -3,7 +3,7 @@ import type { Match } from '../decisions/search';
 import type { Status } from '../decisions/types';
 import type { Context } from '../taxonomy';
 import { Icon } from './icon';
-import { Layout, STATUSES, type View } from './layout';
+import { Layout, may, STATUSES, type View } from './layout';
 import { DecisionCard, Picker, RowMenu, Select, SetupArea } from './parts';
 
 export type Filters = {
@@ -93,10 +93,12 @@ function Nothing({ view, filters, asked }: { view: View; filters: Filters; asked
       <Icon name={asked ? 'search' : 'decisions'} />
       <h2>{t(asked ? 'search.none' : 'search.first')}</h2>
       <p>{t(asked ? 'search.noneHint' : 'search.firstHint')}</p>
-      <a class="button" href={`/new?title=${encodeURIComponent(filters.q)}${place}`}>
-        <Icon name="new" />
-        {t('search.record')}
-      </a>
+      {may(view, 'member') && (
+        <a class="button" href={`/new?title=${encodeURIComponent(filters.q)}${place}`}>
+          <Icon name="new" />
+          {t('search.record')}
+        </a>
+      )}
     </section>
   );
 }
@@ -127,8 +129,9 @@ export function SearchPage(props: {
   filters: Filters;
   context: Context;
   found: Found;
+  starter?: unknown;
 }) {
-  const { view, filters, context, found } = props;
+  const { view, filters, context, found, starter } = props;
   const { t } = view;
   const asked = countOf(filters) > 0 || filters.q !== '';
   const list = () => {
@@ -138,6 +141,7 @@ export function SearchPage(props: {
   };
   return (
     <Layout view={view} title={t('search.title')}>
+      {starter}
       <h1>{filters.status ? t(`status.${filters.status}`) : t('search.all')}</h1>
       <search>
         <form class="search" method="get" action="/">

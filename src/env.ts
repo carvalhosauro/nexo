@@ -23,6 +23,12 @@ const schema = z.object({
   SEMANTIC_SEARCH: z.string().default('on'),
   GOOGLE_CHAT_SERVICE_ACCOUNT: z.string().default(''),
   GOOGLE_CHAT_PROJECT_NUMBER: z.string().default(''),
+  /** Profile of whoever signs in without an invitation. */
+  DEFAULT_ROLE: z
+    .enum(['reader', 'member'])
+    .or(z.literal('').transform(() => 'member' as const))
+    .default('member'),
+  PLUGIN_REPO: z.string().trim().default(''),
   DEV_LOGIN: z.string().default(''),
   NODE_ENV: z.string().default(''),
 });
@@ -45,6 +51,8 @@ export function loadEnv(source: Record<string, string | undefined>) {
     google: { clientId: v.GOOGLE_CLIENT_ID, clientSecret: v.GOOGLE_CLIENT_SECRET },
     allowedDomains: v.ALLOWED_DOMAINS,
     adminEmails: v.ADMIN_EMAILS,
+    defaultRole: v.DEFAULT_ROLE,
+    pluginRepo: v.PLUGIN_REPO,
     timezone: v.TIMEZONE,
     modelCacheDir: v.MODEL_CACHE_DIR,
     semanticSearch: v.SEMANTIC_SEARCH !== 'off',

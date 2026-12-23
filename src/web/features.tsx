@@ -1,6 +1,6 @@
 import { type FeatureCoverage, newest } from '../decisions/coverage';
 import { Icon } from './icon';
-import { Layout, type View } from './layout';
+import { Layout, may, type View } from './layout';
 import { ActivityNote, HealthBadge, LastDecision, SetupArea } from './parts';
 
 type Props = { view: View; features: FeatureCoverage[]; now: Date };
@@ -58,14 +58,16 @@ function AreaSection({ view, features, now }: Props) {
   );
 }
 
-const NoFeatures = ({ view: { t } }: { view: View }) => (
+const NoFeatures = ({ view, view: { t } }: { view: View }) => (
   <section class="empty">
     <Icon name="feature" />
     <h2>{t('features.none')}</h2>
     <p>{t('features.noneHint')}</p>
-    <a class="button" href="/new">
-      {t('nav.new')}
-    </a>
+    {may(view, 'member') && (
+      <a class="button" href="/new">
+        {t('nav.new')}
+      </a>
+    )}
   </section>
 );
 
@@ -77,7 +79,7 @@ export function FeaturesFrame(props: {
   children?: unknown;
 }) {
   const { view, hasAreas, hasFeatures, children } = props;
-  const { t, person, path } = view;
+  const { t, path } = view;
   const tabs = [
     ['/features', 'features.list'],
     ['/features/map', 'features.map'],
@@ -87,9 +89,7 @@ export function FeaturesFrame(props: {
       <header class="heading">
         <h1>{t('nav.features')}</h1>
         {hasAreas && <p class="soft">{t('features.hint')}</p>}
-        {hasAreas && person?.role === 'admin' && (
-          <a href="/admin/features">{t('features.manage')}</a>
-        )}
+        {hasAreas && may(view, 'manager') && <a href="/admin/features">{t('features.manage')}</a>}
       </header>
       {!hasAreas && <SetupArea view={view} />}
       {hasAreas && !hasFeatures && <NoFeatures view={view} />}

@@ -2,18 +2,11 @@ import { strToU8, zipSync } from 'fflate';
 import { Hono, type Context as Http } from 'hono';
 import type { Db } from '../db/client';
 import { REDACTABLE, redactRevision } from '../decisions/redact';
-import type { Actor } from '../decisions/types';
+import { type Actor, assertRole, ROLES, type Role } from '../decisions/types';
 import type { Deps } from '../deps';
 import { exportAll } from '../export';
 import type { Key } from '../i18n';
-import {
-  assertAdmin,
-  invitePeople,
-  listPeople,
-  type Person,
-  setPersonActive,
-  setPersonRole,
-} from '../people';
+import { invitePeople, listPeople, neverSignedIn, setPersonActive, setPersonRole } from '../people';
 import {
   createAreas,
   createFeature,
@@ -25,8 +18,10 @@ import {
 import type { WebVars } from './auth';
 import { featureOptions, Text } from './fields';
 import { chosen } from './form-values';
-import { document, Layout, type View } from './layout';
+import { readInvites } from './invites';
+import { document, Layout, may, type View } from './layout';
 import { Flash, Select } from './parts';
+import { PeopleList } from './people';
 
 function Frame({ view, title, children }: { view: View; title: Key; children?: unknown }) {
   const { t } = view;
@@ -43,9 +38,11 @@ function Frame({ view, title, children }: { view: View; title: Key; children?: u
             {t(key)}
           </a>
         ))}
-        <a href="/admin/export" download>
-          {t('admin.export')}
-        </a>
+        {may(view, 'admin') && (
+          <a href="/admin/export" download>
+            {t('admin.export')}
+          </a>
+        )}
       </nav>
       <h1>{t(title)}</h1>
       <Flash view={view} />
@@ -95,108 +92,36 @@ export function RedactForm(props: {
   );
 }
 
-const PersonMeta = ({ view: { t }, p }: { view: View; p: Person }) => (
-  <p class="meta">
-    <span>{p.email}</span>
-    {p.role === 'admin' && <span>{t('admin.isAdmin')}</span>}
-    {!p.active && <span>{t('admin.inactive')}</span>}
-  </p>
-);
-
-function PersonRow({ view, p }: { view: View; p: Person }) {
-  const { t } = view;
-  const admin = p.role === 'admin';
-  const name = p.name || p.email;
-  return (
-    <li class={`row person${p.active ? '' : ' off'}`}>
-      <div>
-        <strong>{p.name}</strong>
-        <PersonMeta view={view} p={p} />
-      </div>
-      <form method="post">
-        <input type="hidden" name="person" value={p.id} />
-        <button
-          type="submit"
-          class="second"
-          name="role"
-          data-confirm={admin ? t('admin.confirmDemote', { name }) : undefined}
-          value={admin ? 'member' : 'admin'}
-        >
-          {t(admin ? 'admin.makeMember' : 'admin.makeAdmin')}
-        </button>
-        <button
-          type="submit"
-          class="second"
-          name="active"
-          value={p.active ? '0' : '1'}
-          data-confirm={p.active ? t('admin.confirmDeactivate', { name }) : undefined}
-        >
-          {t(p.active ? 'admin.deactivate' : 'admin.activate')}
-        </button>
-      </form>
-    </li>
-  );
-}
-
-/** People in a pasted or uploaded list. Either column order works: the address has an @. */
-function readInvites(csv: string): { email: string; name: string }[] {
-  const isEmail = (cell: string) => cell.includes('@');
-  // The first line may be a heading.
-  const rows = parseCsv(csv).filter((row, i) => i > 0 || row.some(isEmail));
-  return rows.map((row) => {
-    const email = row.find(isEmail) ?? '';
-    return { email, name: row.find((cell) => cell !== email && cell) ?? email };
-  });
-}
+/** Anything unknown becomes the smallest profile. */
+const roleOf = (value: unknown): Role => ROLES.find((role) => role === value) ?? 'reader';
 
 /** A role or a sign-in permission changed in the list. */
 async function changePerson(db: Db, actor: Actor, form: FormData): Promise<void> {
   const id = chosen(String(form.get('person')), 'person');
   const role = form.get('role');
-  if (role !== null) await setPersonRole(db, actor, id, role === 'admin' ? 'admin' : 'member');
+  if (role !== null) await setPersonRole(db, actor, id, roleOf(role));
   if (form.has('active')) await setPersonActive(db, actor, id, form.get('active') === '1');
 }
 
-export function adminRoutes({ db }: Deps): Hono<WebVars> {
+export function adminRoutes({ db, env }: Deps): Hono<WebVars> {
   const app = new Hono<WebVars>();
   app.use(async (c, next) => {
-    assertAdmin(c.get('actor'));
+    assertRole(c.get('actor'), 'manager');
     return next();
   });
   const back = (c: Http, page: string, done: Key) => c.redirect(`/admin/${page}?done=${done}`);
 
-  app.get('/people', async (c) => {
+  const peoplePage = async (c: Http<WebVars>, sent?: Parameters<typeof PeopleList>[0]['sent']) => {
     const view = c.get('view');
-    const { t } = view;
-    const everyone = await listPeople(db);
-    return c.html(
-      document(
-        <Frame view={view} title="admin.people">
-          <form class="sheet" method="post" enctype="multipart/form-data">
-            <Text
-              view={view}
-              name="csv"
-              label="admin.invite"
-              hint="admin.inviteHint"
-              value=""
-              long
-              max={200_000}
-            />
-            <label class="field">
-              <span>{t('admin.file')}</span>
-              <input type="file" name="file" accept=".csv,text/csv,text/plain" />
-            </label>
-            <button type="submit">{t('admin.add')}</button>
-          </form>
-          <ul class="rows">
-            {everyone.map((p) => (
-              <PersonRow view={view} p={p} />
-            ))}
-          </ul>
-        </Frame>,
-      ),
+    const [everyone, waiting] = await Promise.all([listPeople(db), neverSignedIn(db)]);
+    const props = { view, everyone, waiting, url: env.publicUrl, ...(sent ? { sent } : {}) };
+    return document(
+      <Frame view={view} title="admin.people">
+        <PeopleList {...props} />
+      </Frame>,
     );
-  });
+  };
+  app.get('/people', async (c) => c.html(await peoplePage(c)));
   app.post('/people', async (c) => {
     const form = await c.req.formData();
     const actor = c.get('actor');
@@ -206,9 +131,12 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
     }
     const file = form.get('file');
     const pasted = String(form.get('csv') ?? '');
-    const csv = file instanceof File && file.size > 0 ? await file.text() : pasted;
-    await invitePeople(db, actor, readInvites(csv));
-    return back(c, 'people', 'done.saved');
+    const text = file instanceof File && file.size > 0 ? await file.text() : pasted;
+    const role = roleOf(form.get('role') ?? 'member');
+    const { invites, problems } = readInvites(c.get('view'), env, text);
+    if (problems.length) return c.html(await peoplePage(c, { text, role, problems }), 422);
+    await invitePeople(db, actor, invites, role);
+    return back(c, 'people', 'done.invited');
   });
 
   app.get('/areas', async (c) => {
@@ -335,6 +263,7 @@ export function adminRoutes({ db }: Deps): Hono<WebVars> {
   });
 
   app.get('/export', async (c) => {
+    assertRole(c.get('actor'), 'admin');
     const { json, markdown } = await exportAll(db, c.get('view').lang);
     const files = Object.fromEntries(markdown.map((f) => [f.path, strToU8(f.body)]));
     files['decisions.json'] = strToU8(JSON.stringify(json, null, 2));

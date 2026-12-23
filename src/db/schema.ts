@@ -30,6 +30,8 @@ export const people = pgTable('people', {
   lang: text('lang').$type<'pt-BR' | 'en'>(),
   chatUser: text('chat_user').unique(),
   chatSpace: text('chat_space'),
+  /** When they closed the first steps. */
+  welcomedAt: at('welcomed_at'),
   createdAt: createdAt(),
 });
 

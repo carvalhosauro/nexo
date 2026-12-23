@@ -7,7 +7,7 @@ import {
 } from '../decisions/coverage';
 import { FeaturesFrame } from './features';
 import { Icon } from './icon';
-import { asset, type View } from './layout';
+import { asset, may, type View } from './layout';
 import { CoverageMap } from './map';
 import { ActivityNote, HealthBadge, LastDecision, Picker } from './parts';
 
@@ -27,7 +27,12 @@ function Item({ view, todo }: { view: View; todo: Todo }) {
   const title = gap ? `D-${gap.number} ${gap.title || view.t('decision.redacted')}` : f.name;
   return (
     <li class="row">
-      <a class="row-title" href={gap ? `/d/${gap.number}` : `/new?feature=${f.id}`}>
+      <a
+        class="row-title"
+        href={
+          gap ? `/d/${gap.number}` : may(view, 'member') ? `/new?feature=${f.id}` : `/f/${f.id}`
+        }
+      >
         {title}
       </a>
       <p class="meta">

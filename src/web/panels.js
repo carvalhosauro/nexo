@@ -130,6 +130,19 @@ function notify(message, undo) {
   for (const animation of toast.getAnimations()) animation.currentTime = 0;
 }
 
+for (const button of document.querySelectorAll('[data-copy]')) {
+  button.hidden = false;
+  button.addEventListener('click', async () => {
+    const text = button.parentElement.querySelector('pre').textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(button.dataset.success);
+    } catch {
+      notify(button.dataset.error);
+    }
+  });
+}
+
 const theme = document.querySelector('.theme');
 if (theme) {
   theme.hidden = false;

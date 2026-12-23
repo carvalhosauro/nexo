@@ -2,15 +2,11 @@ import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from './audit';
 import type { Db } from './db/client';
-import { people, sessions } from './db/schema';
+import { areas, decisions, people, sessions } from './db/schema';
 import { parse } from './decisions/draft';
-import { type Actor, DomainError, type Role } from './decisions/types';
+import { type Actor, assertRole, atLeast, DomainError, type Role } from './decisions/types';
 
 export type Person = typeof people.$inferSelect;
-
-export function assertAdmin(actor: Actor): void {
-  if (actor.role !== 'admin') throw new DomainError('forbidden', 'Só administradores');
-}
 
 const inviteSchema = z
   .array(
@@ -25,13 +21,22 @@ export async function invitePeople(
   db: Db,
   actor: Actor,
   raw: { email: string; name: string }[],
+  role: Role = 'member',
 ): Promise<{ created: number; existing: number }> {
-  assertAdmin(actor);
+  assertRole(actor, 'manager');
+  // Otherwise a manager could invite an administrator and act through that account.
+  if (atLeast(role, 'manager') && actor.role !== 'admin') {
+    throw new DomainError('forbidden', 'Só administradores dão este perfil');
+  }
   const rows = parse(inviteSchema, raw);
   if (rows.length === 0) return { created: 0, existing: 0 };
   return db.transaction(async (tx) => {
-    const added = await tx.insert(people).values(rows).onConflictDoNothing().returning();
-    for (const p of added) await audit(tx, actor, 'invite', ['person', p.id]);
+    const added = await tx
+      .insert(people)
+      .values(rows.map((row) => ({ ...row, role })))
+      .onConflictDoNothing()
+      .returning();
+    for (const p of added) await audit(tx, actor, 'invite', ['person', p.id], { role });
     return { created: added.length, existing: rows.length - added.length };
   });
 }
@@ -61,9 +66,9 @@ export async function setPersonRole(
   personId: number,
   role: Role,
 ): Promise<void> {
-  assertAdmin(actor);
+  assertRole(actor, 'admin');
   await db.transaction(async (tx) => {
-    if (role === 'member') await assertAnotherAdmin(tx, personId);
+    if (role !== 'admin') await assertAnotherAdmin(tx, personId);
     await tx.update(people).set({ role }).where(eq(people.id, personId));
     await audit(tx, actor, 'role', ['person', personId], { role });
   });
@@ -75,7 +80,7 @@ export async function setPersonActive(
   personId: number,
   active: boolean,
 ): Promise<void> {
-  assertAdmin(actor);
+  assertRole(actor, 'admin');
   await db.transaction(async (tx) => {
     if (!active) {
       await assertAnotherAdmin(tx, personId);
@@ -87,4 +92,40 @@ export async function setPersonActive(
     await tx.update(people).set({ active }).where(eq(people.id, personId));
     await audit(tx, actor, 'active', ['person', personId], { active });
   });
+}
+
+/** Who was added but never signed in. */
+export async function neverSignedIn(db: Db): Promise<Set<number>> {
+  const rows = await db
+    .select({ id: people.id })
+    .from(people)
+    .where(sql`not exists (select 1 from ${sessions} where ${sessions.personId} = ${people.id})`);
+  return new Set(rows.map((r) => r.id));
+}
+
+/** They have seen the first steps and do not need the reminder. */
+export async function markWelcomed(db: Db, personId: number): Promise<void> {
+  await db
+    .update(people)
+    .set({ welcomedAt: new Date() })
+    .where(and(eq(people.id, personId), isNull(people.welcomedAt)));
+}
+
+/** The first steps already taken, read from what happened and never typed in. */
+export type Steps = Record<'areas' | 'people' | 'agent' | 'record' | 'chat', boolean>;
+
+export async function firstSteps(db: Db, person: Person): Promise<Steps> {
+  const [row] = await db
+    .select({
+      areas: sql<boolean>`exists (select 1 from ${areas})`,
+      people: sql<boolean>`exists (select 1 from people other where other.id <> ${person.id})`,
+      agent: sql<boolean>`exists (select 1 from ${sessions}
+        where ${sessions.personId} = ${person.id} and ${sessions.kind} = 'cli')`,
+      record: sql<boolean>`exists (select 1 from ${decisions}
+        where ${decisions.recordedBy} = ${person.id})`,
+    })
+    .from(people)
+    .where(eq(people.id, person.id));
+  if (!row) throw new DomainError('not_found', 'Pessoa inexistente');
+  return { ...row, chat: person.chatUser !== null };
 }

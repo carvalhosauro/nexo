@@ -36,7 +36,7 @@ function asksFirst(form, button) {
   if (!button?.dataset.confirm || !confirmation?.showPopover || confirmed === button) return false;
   confirmation.querySelector('p').textContent = button.dataset.confirm;
   const accept = confirmation.querySelector('.danger');
-  accept.textContent = button.textContent;
+  accept.textContent = button.dataset.accept ?? button.textContent;
   accept.onclick = () => {
     confirmation.hidePopover();
     confirmed = button;

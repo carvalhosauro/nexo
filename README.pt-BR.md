@@ -59,13 +59,27 @@ Precisa de uma máquina com Docker, um domínio com HTTPS e uma organização no
    }
    ```
 
-5. Entre com um endereço de `ADMIN_EMAILS`, crie as áreas e convide as pessoas em
-   **Administração → Pessoas**. Quem foi convidado já pode ser escolhido como aprovador antes de entrar.
+5. Entre com um endereço de `ADMIN_EMAILS`. A página **Primeiros passos** leva você a criar as áreas,
+   convidar as pessoas com um perfil e copiar a mensagem para o grupo do time.
 6. Configure o [backup](docs/backup.md) (em inglês).
 
 Para atualizar: `git pull && docker compose up -d --build`. O banco é migrado na subida.
 
+## Perfis de acesso
+
+| Perfil        | O que pode                                                                       |
+| ------------- | -------------------------------------------------------------------------------- |
+| Leitor        | Consulta tudo. Aprova, contesta, explica ou dá ciência só quando alguém o indica |
+| Colaborador   | Também registra, edita e substitui decisões                                      |
+| Gestor        | Também cria áreas, organiza features e convida leitores e colaboradores          |
+| Administrador | Também muda perfis, desativa acessos, oculta textos e exporta                    |
+
+As regras valem igual no site, nos agentes e no Google Chat. Quem entra sem convite recebe o perfil de
+`DEFAULT_ROLE`. Só contas de `ALLOWED_DOMAINS` entram, convidadas ou não.
+
 ## Conectar os agentes
+
+Preencha `PLUGIN_REPO` no `.env` e cada pessoa encontra estes comandos prontos em **Primeiros passos**.
 
 Cada pessoa precisa do Node.js 18 ou mais novo no computador.
 

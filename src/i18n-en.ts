@@ -1,6 +1,8 @@
+import { peopleEn } from './i18n-people';
 import type { Key } from './i18n-pt';
 
 export const en: Record<Key, string> = {
+  ...peopleEn,
   'app.name': 'Nexo',
   'nav.workspace': 'Workspace',
   'nav.views': 'By status',
@@ -24,10 +26,6 @@ export const en: Record<Key, string> = {
   'picker.empty': 'No results.',
   'picker.create': 'Create “{name}”',
   'picker.new': 'New feature',
-  'admin.confirmDeactivate': 'Deactivate access for {name}?',
-  'admin.confirmDemote': 'Remove admin privileges for {name}?',
-  'admin.confirmMerge': 'Merge both features? This action is permanent.',
-  'admin.confirmRedact': 'Permanently hide the selected fields?',
   'login.heading': 'Sign in to Nexo',
   'login.hint': 'Access your team’s product decisions.',
   'login.placeholder': 'you@company.com',
@@ -293,33 +291,6 @@ export const en: Record<Key, string> = {
   'queue.empty': 'Nothing is waiting for you.',
   'queue.emptyHint': 'When someone needs your approval or acknowledgement, it shows up here.',
 
-  'admin.people': 'People',
-  'admin.areas': 'Areas',
-  'admin.features': 'Features',
-  'admin.export': 'Export everything',
-  'admin.invite': 'Add people',
-  'admin.inviteHint': 'One per line: e-mail, name. Existing people are kept.',
-  'admin.file': 'Or a CSV file',
-  'admin.add': 'Add',
-  'admin.isAdmin': 'administrator',
-  'admin.inactive': 'inactive',
-  'admin.makeAdmin': 'Make administrator',
-  'admin.makeMember': 'Make member',
-  'admin.activate': 'Reactivate',
-  'admin.deactivate': 'Deactivate',
-  'admin.newAreas': 'Add areas',
-  'admin.newAreasHint': 'One per line.',
-  'admin.newFeature': 'New feature',
-  'admin.merge': 'Merge features',
-  'admin.mergeHint': 'Decisions move to the second one. The old name still finds it.',
-  'admin.mergeFrom': 'This one goes away',
-  'admin.mergeInto': 'This one stays',
-  'admin.rename': 'Rename',
-  'admin.aliases': 'also found by: {names}',
-  'admin.redact': 'Hide text',
-  'admin.redactHint':
-    'Erases the text for good. Who hid it and why is kept on record. Messages already sent in Chat and backups do not change. If another decision copied the text, hide it there too.',
-
   'done.saved': 'Saved.',
   'done.recorded': 'Decision recorded.',
   'done.approved': 'Your approval was recorded.',
@@ -366,7 +337,6 @@ export const en: Record<Key, string> = {
   'export.rejected': 'refused',
   'form.reasons': 'Reasons for contesting, refusing and revoking',
   'form.decidedByName': 'Name of who decided, when it was typed',
-  'admin.everywhere': 'In every version of this decision',
   'chat.replaces': 'This decision replaces D-{n}.',
   'chat.compare':
     'This decision replaces another one. Open the site to compare both before approving.',

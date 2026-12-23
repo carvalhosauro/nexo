@@ -5,7 +5,7 @@ import { type DecisionView, getDecision } from '../decisions/read';
 import type { Saved } from '../decisions/records';
 import { supersede } from '../decisions/retire';
 import { searchDecisions } from '../decisions/search';
-import { DomainError } from '../decisions/types';
+import { assertRole, DomainError } from '../decisions/types';
 import { createDecision, reviseDecision } from '../decisions/write';
 import type { Deps } from '../deps';
 import { STATUS } from '../http/status';
@@ -86,6 +86,7 @@ export function formRoutes({ db }: Deps): Hono<WebVars> {
   }
 
   web.get('/new', async (c) => {
+    assertRole(c.get('actor'), 'member');
     const values = emptyForm({
       title: c.req.query('title') ?? '',
       feature: c.req.query('feature') ?? '',
@@ -93,6 +94,7 @@ export function formRoutes({ db }: Deps): Hono<WebVars> {
     return sheet(c, { title: 'form.new', action: '/new', values });
   });
   web.post('/new', async (c) => {
+    assertRole(c.get('actor'), 'member');
     const props = { title: 'form.new', action: '/new' } as const;
     const sent = await form(c);
     const values = readForm(sent);
@@ -140,6 +142,7 @@ export function formRoutes({ db }: Deps): Hono<WebVars> {
     };
   };
   web.get('/d/:n/supersede', async (c) => {
+    assertRole(c.get('actor'), 'member');
     const { d, props } = await replacing(number(c));
     return sheet(c, { ...props, values: toReplace(d) });
   });

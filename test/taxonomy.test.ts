@@ -47,19 +47,19 @@ test('merging moves decisions and keeps the old name as an alias', async () => {
   const from = await makeFeature(db, { name: 'Descontos' });
   const into = await makeFeature(db, { name: 'Promoções' });
   const d = await createDecision(db, actorOf(member), draft({ featureId: from.id }));
-  await mergeFeatures(db, actorOf(member), from.id, into.id);
+  await mergeFeatures(db, actorOf(admin), from.id, into.id);
   expect((await getDecision(db, d.number)).feature.id).toBe(into.id);
   const ctx = await listContext(db);
   expect(ctx.features.map((f) => f.id)).not.toContain(from.id);
   expect(ctx.features.find((f) => f.id === into.id)?.aliases).toEqual(['Descontos']);
   const late = await createDecision(db, actorOf(member), draft({ featureId: from.id }));
   expect((await getDecision(db, late.number)).feature.id).toBe(into.id);
-  expect(await errorCode(mergeFeatures(db, actorOf(member), into.id, into.id))).toBe('invalid');
+  expect(await errorCode(mergeFeatures(db, actorOf(admin), into.id, into.id))).toBe('invalid');
 });
 
 test('renaming keeps the previous name as an alias', async () => {
   const f = await makeFeature(db, { name: 'Frete' });
-  await renameFeature(db, actorOf(member), f.id, 'Entrega');
+  await renameFeature(db, actorOf(admin), f.id, 'Entrega');
   const found = (await listContext(db)).features.find((x) => x.id === f.id);
   expect(found).toMatchObject({ name: 'Entrega', aliases: ['Frete'] });
 });

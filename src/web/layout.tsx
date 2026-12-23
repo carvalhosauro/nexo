@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import type { Context } from 'hono';
 import { getCookie } from 'hono/cookie';
-import type { Status } from '../decisions/types';
+import { atLeast, type Role, type Status } from '../decisions/types';
 import { isKey, type Key, type Lang, pickLang, t } from '../i18n';
 import type { Person } from '../people';
+import { Avatar } from './avatar';
 import { Icon } from './icon';
 
 /** What every page needs to know about who is reading. */
@@ -20,6 +21,10 @@ export type View = {
   waiting: number;
   t: (key: Key, vars?: Record<string, string | number>) => string;
 };
+
+/** Whether whoever is reading has at least this profile. The rules check again on every write. */
+export const may = ({ person }: View, role: Role): boolean =>
+  person !== null && atLeast(person.role, role);
 
 const isDone = (key = ''): Key | null => (key.startsWith('done.') && isKey(key) ? key : null);
 
@@ -147,14 +152,20 @@ function Account({ view, person }: Signed) {
   return (
     <details class="account">
       <summary aria-label={person.name || person.email}>
-        <span class="avatar" aria-hidden="true">
-          {Array.from(person.name)[0]?.toUpperCase()}
-        </span>
+        <Avatar person={person} />
         <span class="username">{person.name}</span>
         <Icon name="down" />
       </summary>
       <div class="account-options">
-        <span>{person.email}</span>
+        <span>
+          {person.email}
+          <br />
+          {t(`role.${person.role}`)}
+        </span>
+        <a href="/welcome">
+          <Icon name="check" />
+          {t('welcome.nav')}
+        </a>
         <form method="post" action="/lang">
           <LanguageButton view={view} />
         </form>
@@ -192,8 +203,10 @@ function Sidebar({ view, person }: Signed) {
         <NavItem view={view} href="/features" name="features" active={inFeatures(path)} />
         <NavItem view={view} href="/timeline" name="timeline" active={path === '/timeline'} />
         <NavItem view={view} href="/queue" name="queue" active={path === '/queue'} />
-        <NavItem view={view} href="/new" name="new" active={path === '/new'} />
-        {person.role === 'admin' && (
+        {may(view, 'member') && (
+          <NavItem view={view} href="/new" name="new" active={path === '/new'} />
+        )}
+        {may(view, 'manager') && (
           <NavItem
             view={view}
             href="/admin/people"
@@ -246,7 +259,7 @@ function TopBar({ view, title }: { view: View; title: string }) {
         <Icon name="moon" />
         <Icon name="sun" />
       </button>
-      {path !== '/new' && (
+      {path !== '/new' && may(view, 'member') && (
         <a class="button create" href="/new">
           <Icon name="new" />
           {t('nav.new')}
@@ -287,7 +300,7 @@ const Workspace = ({ view, person, title }: Signed & { title: string }) => (
     <Sidebar view={view} person={person} />
     <TopBar view={view} title={title} />
     <Feedback view={view} />
-    {person.role === 'admin' && <Confirmation view={view} />}
+    {may(view, 'manager') && <Confirmation view={view} />}
   </>
 );
 

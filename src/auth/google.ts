@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/client';
 import { people } from '../db/schema';
 import type { Env } from '../env';
@@ -67,9 +67,14 @@ export async function admit(db: Db, env: Env, who: Identity): Promise<Person | n
   const admin = env.adminEmails.includes(who.email);
   await db
     .insert(people)
-    .values({ ...who, role: admin ? 'admin' : 'member' })
+    .values({ ...who, role: admin ? 'admin' : env.defaultRole })
     .onConflictDoNothing();
   if (admin) await db.update(people).set({ role: 'admin' }).where(eq(people.email, who.email));
+  // Invited by address only: now we know the name.
+  await db
+    .update(people)
+    .set({ name: who.name })
+    .where(and(eq(people.email, who.email), eq(people.name, who.email)));
   const [person] = await db.select().from(people).where(eq(people.email, who.email));
   return person?.active ? person : null;
 }

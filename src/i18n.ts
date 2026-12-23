@@ -49,8 +49,12 @@ const ERRORS: Record<string, string> = {
   'Pedido não encontrado': 'Request not found',
   'Pessoa inexistente': 'Unknown person',
   'Pessoa inexistente ou inativa': 'Unknown or inactive person',
+  'Seu perfil é só de leitura. Peça a um administrador para mudar.':
+    'Your profile is read-only. Ask an administrator to change it.',
   'Só administradores': 'Administrators only',
   'Só administradores ocultam texto': 'Only administrators can hide text',
+  'Só administradores dão este perfil': 'Only administrators can give this profile',
+  'Só gestores e administradores': 'Managers and administrators only',
   'Só quem aprovou a decisão antiga libera a troca':
     'Only who approved the old decision can release the replacement',
   'Só quem registrou, aprovadores e administradores editam':

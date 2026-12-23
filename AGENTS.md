@@ -28,5 +28,6 @@ When a check fails, change the code, not the limit. A suppression needs a reason
 `db ← decisions ← auth ← chat ← jobs`, with `web` and `http` on top, and `cli` using only the
 types and schemas of `decisions`. A new folder in `src` needs an entry.
 
-Interface text lives in `src/i18n-pt.ts` and `src/i18n-en.ts`. `DESIGN.md` describes the look.
+Interface text lives in `src/i18n-pt.ts` and `src/i18n-en.ts`, and `src/i18n-people.ts` for profiles
+and first steps. `DESIGN.md` describes the look.
 Examples and tests use invented people and companies only.

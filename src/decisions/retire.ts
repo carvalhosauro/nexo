@@ -7,7 +7,7 @@ import { ask, askToRevoke } from './notices';
 import { approverIdsOf, lock, revision, type Saved } from './records';
 import { assertHuman, settle } from './respond';
 import { type RetirementRow, retire, turnDown } from './retirements';
-import { type Actor, DomainError } from './types';
+import { type Actor, assertRole, DomainError } from './types';
 import { insertDecision } from './write';
 
 export async function supersede(
@@ -16,6 +16,7 @@ export async function supersede(
   oldNumber: number,
   raw: DraftInput,
 ): Promise<Saved> {
+  assertRole(actor, 'member');
   const input = parse(draftSchema, raw);
   if (input.choice === null)
     throw new DomainError('invalid', 'A substituta precisa de uma escolha');
@@ -44,6 +45,7 @@ export async function proposeRevocation(
   number: number,
   rawReason: string,
 ): Promise<{ retirementId: number }> {
+  assertRole(actor, 'member');
   const reason = parse(reasonSchema, rawReason);
   return db.transaction(async (tx) => {
     const row = await lock(tx, number);

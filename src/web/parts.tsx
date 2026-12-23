@@ -3,10 +3,10 @@ import type { FeatureCoverage, Health } from '../decisions/coverage';
 import type { DecisionSummary } from '../decisions/lists';
 import type { Status } from '../decisions/types';
 import { Icon } from './icon';
-import type { View } from './layout';
+import { may, type View } from './layout';
 
 export function SetupArea({ view }: { view: View }) {
-  const admin = view.person?.role === 'admin';
+  const admin = may(view, 'manager');
   return (
     <section class="empty">
       <Icon name="decisions" />
@@ -268,13 +268,20 @@ export function Pop(props: {
   id: string;
   label: string;
   danger?: boolean;
+  /** What the button shows, when it is not the label. */
+  trigger?: unknown;
   children?: unknown;
 }) {
-  const { view, id, label, danger, children } = props;
+  const { view, id, label, danger, trigger, children } = props;
   return (
     <>
-      <button type="button" class={danger ? 'danger' : 'second'} popovertarget={id}>
-        {label}
+      <button
+        type="button"
+        class={danger ? 'danger' : 'second'}
+        popovertarget={id}
+        aria-label={trigger ? label : undefined}
+      >
+        {trigger ?? label}
       </button>
       <div popover="auto" id={id} class="pop" role="dialog" aria-label={label}>
         <div class="pop-head">
@@ -288,3 +295,20 @@ export function Pop(props: {
     </>
   );
 }
+
+/** A text to take elsewhere. Without scripts it can still be selected. */
+export const Copy = ({ view: { t }, text }: { view: View; text: string }) => (
+  <div class="copy">
+    <pre>{text}</pre>
+    <button
+      type="button"
+      class="second"
+      data-copy
+      data-success={t('copy.copied')}
+      data-error={t('row.copyFailed')}
+      hidden
+    >
+      {t('copy.copy')}
+    </button>
+  </div>
+);

@@ -530,19 +530,151 @@
     text-decoration: none;
   }
   .person {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.25rem 0.875rem;
+    padding-block: 0.7rem;
   }
-  .person form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .person .avatar {
+    width: 2.25rem;
+    height: 2.25rem;
+    font-size: 0.8rem;
+  }
+  .person > button {
+    min-width: 9.5rem;
+    justify-content: space-between;
+    font-weight: 500;
+  }
+  .person > button .icon {
+    width: 1rem;
+    height: 1rem;
+    color: var(--soft);
+  }
+  .person.off .avatar {
+    filter: grayscale(1);
+  }
+  .tally strong {
+    color: var(--ink);
   }
   .person.off strong {
     color: var(--soft);
     font-weight: 400;
+  }
+  .choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+    gap: 0.5rem;
+  }
+  .choice {
+    display: flex;
+    gap: 0.625rem;
+    padding: 0.75rem;
+    border: 1px solid var(--control);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .choice:has(:checked) {
+    border-color: var(--link);
+    background: var(--active);
+  }
+  .choice input {
+    margin: 0.2rem 0 0;
+    width: 1.05rem;
+    height: 1.05rem;
+    flex: none;
+    accent-color: var(--link);
+  }
+  :is(.choice, .roles) span > small {
+    display: block;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--soft);
+  }
+  .roles {
+    display: grid;
+    gap: 0.25rem;
+    margin-top: 0.875rem;
+  }
+  .roles button[name="role"] {
+    justify-content: space-between;
+    text-align: left;
+    padding: 0.625rem 0.75rem;
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+    color: var(--ink);
+  }
+  .roles button[name="role"]:hover {
+    background: var(--raised);
+  }
+  .roles button[aria-current] {
+    background: var(--active);
+  }
+  .roles button[aria-current] .icon {
+    color: var(--link);
+  }
+  .roles button[name="active"] {
+    justify-self: start;
+    margin-top: 0.75rem;
+  }
+  .invite {
+    margin-top: 1.25rem;
+  }
+  .invite > summary::-webkit-details-marker {
+    display: none;
+  }
+  .invite-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    gap: 1.5rem 2.5rem;
+    margin-top: 0.75rem;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--rail);
+  }
+  .invite-panel .sheet,
+  .invite-panel h2 {
+    margin: 0;
+  }
+  .copy {
+    display: flex;
+    align-items: start;
+    gap: 0.5rem;
+    margin-block: 0.5rem;
+    padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+  }
+  .copy pre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding-block: 0.3rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+  }
+  .message .copy {
+    flex-direction: column;
+  }
+  .message pre {
+    font-family: inherit;
+    font-size: 0.875rem;
+  }
+  .tally {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.5rem;
+    margin: 1.75rem 0 0.75rem;
+    padding: 0;
+    list-style: none;
+    color: var(--soft);
+    font-size: 0.875rem;
   }
 }
 
@@ -579,6 +711,12 @@
     padding-block: 0.5rem;
     color: var(--link);
     width: fit-content;
+  }
+  .invite > summary {
+    display: inline-flex;
+    list-style: none;
+    padding-block: 0.4rem;
+    color: var(--on-action);
   }
   .filters {
     display: contents;
@@ -907,6 +1045,157 @@
   }
 }
 
+@layer welcome {
+  .welcome {
+    max-width: 48rem;
+    display: grid;
+    gap: 2.5rem;
+  }
+  .welcome > * {
+    margin: 0;
+    min-width: 0;
+  }
+  .welcome h2 {
+    margin: 0;
+  }
+  .profile {
+    display: grid;
+    padding: 0.875rem 1rem;
+    border-radius: 12px;
+    background: var(--active);
+  }
+  .progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    color: var(--soft);
+    font-size: 0.8125rem;
+  }
+  progress {
+    appearance: none;
+    width: 7rem;
+    height: 0.375rem;
+    border: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--line);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--line);
+  }
+  progress::-webkit-progress-value {
+    background: var(--action);
+    border-radius: 4px;
+  }
+  progress::-moz-progress-bar {
+    background: var(--action);
+    border-radius: 4px;
+  }
+  .starter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1.25rem;
+    margin-bottom: 1.75rem;
+    padding: 0.625rem 1rem;
+    border-radius: 12px;
+    background: var(--active);
+    font-size: 0.875rem;
+  }
+  .starter form {
+    margin-left: auto;
+  }
+  .starter .plain {
+    color: var(--soft);
+  }
+  .starter > a {
+    font-weight: 600;
+  }
+  .steps-list,
+  .tiles,
+  .how {
+    list-style: none;
+    margin: 0.875rem 0 0;
+    padding: 0;
+  }
+  .steps-list {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .step + .step {
+    border-top: 1px solid var(--line);
+  }
+  .step summary {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.8rem 1rem;
+    color: var(--ink);
+    list-style: none;
+  }
+  .step summary::-webkit-details-marker {
+    display: none;
+  }
+  .how .icon {
+    color: var(--link);
+    margin-bottom: 0.25rem;
+  }
+  .step summary > .icon {
+    color: var(--link);
+  }
+  .step summary > .soft {
+    margin-left: auto;
+    font-size: 0.8125rem;
+  }
+  .step.complete summary > .icon {
+    color: var(--good);
+  }
+  .step.complete strong {
+    color: var(--soft);
+    font-weight: 500;
+  }
+  .step-body {
+    padding: 0 1rem 1.125rem 2.875rem;
+  }
+  .step-body > :first-child {
+    margin-top: 0;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+    gap: 0.625rem;
+  }
+  .tiles a {
+    display: grid;
+    gap: 0.125rem;
+    height: 100%;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+  }
+  .tiles a:hover {
+    border-color: var(--link);
+    text-decoration: none;
+  }
+  .tiles span,
+  .how span {
+    color: var(--soft);
+    font-size: 0.8125rem;
+  }
+  .how {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+    gap: 1.25rem 2rem;
+  }
+  .how li {
+    display: grid;
+    gap: 0.25rem;
+    align-content: start;
+  }
+}
+
 @layer map {
   .map {
     display: block;
@@ -1226,6 +1515,16 @@
     letter-spacing: 0;
     font-weight: 500;
   }
+  .account-options > a {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.3rem;
+    padding: 0.45rem 0.625rem;
+    border-radius: var(--radius);
+    color: var(--ink);
+    font-weight: 500;
+  }
   .crumb a {
     color: inherit;
   }
@@ -1336,16 +1635,33 @@
     text-overflow: ellipsis;
   }
   .avatar {
+    --tone: var(--link);
     display: grid;
     place-items: center;
-    background: var(--active);
-    color: var(--link);
+    background: color-mix(in srgb, var(--tone) 16%, var(--paper));
+    color: var(--tone);
     width: 1.875rem;
     height: 1.875rem;
     flex: none;
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.01em;
     border-radius: 50%;
+  }
+  .avatar.tone-1 {
+    --tone: light-dark(#0b6b74, #74d3dc);
+  }
+  .avatar.tone-2 {
+    --tone: light-dark(#9a3a6c, #f3a3cb);
+  }
+  .avatar.tone-3 {
+    --tone: light-dark(#2f5fae, #9cc1fb);
+  }
+  .avatar.tone-4 {
+    --tone: light-dark(#76541a, #dfc088);
+  }
+  .avatar.tone-5 {
+    --tone: light-dark(#4b6a1f, #b6d58a);
   }
   .account-options {
     position: absolute;
@@ -1385,7 +1701,7 @@
   }
   .sidebar nav a:hover:not([aria-current]),
   .account summary:hover,
-  .account-options button:hover,
+  .account-options :is(button, a):hover,
   button.theme:hover,
   .finder:hover,
   .login-top button:hover {

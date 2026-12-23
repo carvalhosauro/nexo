@@ -1,4 +1,5 @@
 import type { DecisionView } from '../decisions/read';
+import { atLeast } from '../decisions/types';
 import type { Person } from '../people';
 
 type Listed = { person: { id: number } }[];
@@ -25,15 +26,26 @@ const rolesOf = (d: DecisionView, person: Person) => ({
   admin: person.role === 'admin',
   approver: has(d.approvers, person.id),
   recorder: d.recordedBy.id === person.id,
+  writes: atLeast(person.role, 'member'),
 });
 type Roles = ReturnType<typeof rolesOf>;
 
-const mayEdit = (d: DecisionView, { admin, approver, recorder }: Roles) =>
-  ['open', 'awaiting', 'contested'].includes(d.status) && (admin || approver || recorder);
+const mayEdit = (d: DecisionView, { admin, approver, recorder, writes }: Roles) =>
+  writes && ['open', 'awaiting', 'contested'].includes(d.status) && (admin || approver || recorder);
 
 /** Whoever recorded it chooses the approvers until someone answers. Then, an administrator. */
-const mayChooseApprovers = (d: DecisionView, { admin, recorder }: Roles) =>
-  admin || (recorder && !d.history.some((r) => r.responses.some((x) => x.kind !== 'ack')));
+const mayChooseApprovers = (d: DecisionView, { admin, recorder, writes }: Roles) =>
+  admin ||
+  (writes && recorder && !d.history.some((r) => r.responses.some((x) => x.kind !== 'ack')));
+
+/** Readers only explain what they decided or approve. */
+const mayExplain = (d: DecisionView, person: Person, { approver, writes }: Roles) =>
+  lacksRationale(d) && (writes || approver || d.current.decidedBy?.personId === person.id);
+
+const writing = (d: DecisionView, { writes }: Roles, active: boolean) => ({
+  replace: writes && d.status === 'in_force',
+  organize: writes && active,
+});
 
 /** What this person can do here. The rules check again on every write. */
 export function abilities(d: DecisionView, person: Person, old: DecisionView | null) {
@@ -47,9 +59,8 @@ export function abilities(d: DecisionView, person: Person, old: DecisionView | n
     acknowledge: active && has(unread, person.id),
     edit: mayEdit(d, roles),
     approvers: active && mayChooseApprovers(d, roles),
-    rationale: lacksRationale(d),
-    replace: d.status === 'in_force',
-    organize: active,
+    rationale: mayExplain(d, person, roles),
+    ...writing(d, roles, active),
     /** Release the old decision so this one can take its place. */
     release: waitsRelease ? answerAs(has(old?.approvers ?? [], person.id), roles.admin) : null,
     revocation: answerAs(roles.approver, roles.admin),

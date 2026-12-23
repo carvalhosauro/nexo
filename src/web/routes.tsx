@@ -8,12 +8,14 @@ import { z } from 'zod';
 import { readSession } from '../auth/sessions';
 import { confirmLink, readLink } from '../chat/link';
 import { people } from '../db/schema';
+
 import { myQueue } from '../decisions/lists';
 import { searchDecisions } from '../decisions/search';
 import { DomainError } from '../decisions/types';
 import type { Deps } from '../deps';
 import { STATUS } from '../http/status';
 import { translateError } from '../i18n';
+import { firstSteps } from '../people';
 import { listContext } from '../taxonomy';
 import { adminRoutes } from './admin';
 import {
@@ -31,6 +33,7 @@ import { overviewRoutes } from './overview';
 import { QueuePage } from './queue';
 import { field, form, optionalId } from './request';
 import { SearchPage } from './search';
+import { Starter, welcomeRoutes } from './welcome';
 
 const filterSchema = z.object({
   q: z.string().max(500).catch(''),
@@ -110,7 +113,12 @@ export function webRoutes(deps: Deps): Hono {
         ...(status ? { status: [status] } : {}),
       }),
     ]);
-    return c.html(document(<SearchPage view={c.get('view')} {...{ filters, context, found }} />));
+    const me = c.get('person');
+    const view = c.get('view');
+    const starter = !me.welcomedAt && (
+      <Starter view={view} env={env} steps={await firstSteps(db, me)} />
+    );
+    return c.html(document(<SearchPage {...{ view, filters, context, found, starter }} />));
   });
 
   web.get('/queue', async (c) => {
@@ -121,6 +129,7 @@ export function webRoutes(deps: Deps): Hono {
   web.route('/', formRoutes(deps));
   web.route('/', decisionRoutes(deps));
   web.route('/', overviewRoutes(deps));
+  web.route('/', welcomeRoutes(deps));
 
   web.post('/lang', async (c) => {
     const form = await c.req.parseBody();

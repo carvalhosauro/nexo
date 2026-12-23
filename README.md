@@ -58,13 +58,27 @@ You need a machine with Docker, a domain with HTTPS, and a Google Workspace orga
    }
    ```
 
-5. Sign in with an address from `ADMIN_EMAILS`, add the areas, and invite people in
-   **Administration → People**. Invited people can be chosen as approvers before they first sign in.
+5. Sign in with an address from `ADMIN_EMAILS`. The **First steps** page takes you through adding the
+   areas, inviting people with a profile, and copying the message for the team chat.
 6. Set up [backups](docs/backup.md).
 
 To update: `git pull && docker compose up -d --build`. The database is migrated on start.
 
+## Access profiles
+
+| Profile       | What they can do                                                                |
+| ------------- | ------------------------------------------------------------------------------- |
+| Reader        | Reads everything. Approves, contests, explains or acknowledges only when chosen |
+| Contributor   | Also records, edits and replaces decisions                                      |
+| Manager       | Also adds areas, organizes features and invites readers and contributors        |
+| Administrator | Also changes profiles, removes access, hides text and exports                   |
+
+The rules are the same on the site, through agents and in Google Chat. Whoever signs in without an
+invitation gets the profile in `DEFAULT_ROLE`. Only accounts of `ALLOWED_DOMAINS` get in, invited or not.
+
 ## Connect the agents
+
+Set `PLUGIN_REPO` in `.env` and each person finds these commands ready to copy in **First steps**.
 
 Node.js 18 or later must be installed on each person's computer.
 
