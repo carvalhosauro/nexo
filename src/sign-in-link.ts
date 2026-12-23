@@ -1,10 +1,11 @@
 // Prints a link that signs someone in: bun run src/sign-in-link.ts ana@example.com
-import { operatorLink } from './auth/links';
+// With --first it prints nothing when they are in already, or have a link still to open.
+import { needsFirstLink, operatorLink } from './auth/links';
 import { connect, migrate } from './db/client';
 import { loadEnv } from './env';
 
 const env = loadEnv(process.env);
-const email = process.argv[2];
+const [email, first] = process.argv.slice(2);
 if (!email || env.signIn !== 'link') {
   console.error(
     email ? 'This server signs people in with Google.' : 'Usage: sign-in-link.ts <e-mail>',
@@ -14,9 +15,11 @@ if (!email || env.signIn !== 'link') {
 const { db, close } = connect(env.databaseUrl);
 try {
   await migrate(db);
-  process.stdout.write(`${await operatorLink(db, env, email)}\n`);
+  if (first !== '--first' || (await needsFirstLink(db, email))) {
+    process.stdout.write(`${await operatorLink(db, env, email)}\n`);
+  }
 } catch (error) {
-  console.error((error as Error).message);
+  console.error(`fail  ${(error as Error).message}`);
   process.exitCode = 1;
 }
 await close();

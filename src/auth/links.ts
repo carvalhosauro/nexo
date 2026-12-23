@@ -7,6 +7,8 @@ import type { Env } from '../env';
 import { neverSignedIn, type Person } from '../people';
 import { hash, newToken } from './sessions';
 
+const unspent = () => and(isNull(entryLinks.usedAt), gt(entryLinks.expiresAt, new Date()));
+
 // Sign-in for teams without Google: a link that works once, handed over by whoever invites.
 const LINK_DAYS = 7;
 /** Someone who is in opens it right away, on the device in their other hand. */
@@ -71,16 +73,28 @@ export async function operatorLink(db: Db, env: Env, address: string): Promise<s
       .onConflictDoUpdate({ target: people.email, set: { role: 'admin' } });
   }
   const [person] = await db.select().from(people).where(eq(people.email, email));
-  if (!person?.active) throw new Error(`${email}: not in ADMIN_EMAILS and not invited`);
+  if (!person?.active)
+    throw new Error(
+      `${email} is not an administrator of this server and was not invited. Next: check the spelling, or invite them in Administration → People`,
+    );
   return store(db, env, person.id);
 }
 
-const usable = (token: string) =>
-  and(
-    eq(entryLinks.tokenHash, hash(token)),
-    isNull(entryLinks.usedAt),
-    gt(entryLinks.expiresAt, new Date()),
-  );
+/** Whether setup should hand out a link: not to someone who is in, or who has one still to open. */
+export async function needsFirstLink(db: Db, address: string): Promise<boolean> {
+  const [person] = await db
+    .select()
+    .from(people)
+    .where(eq(people.email, address.trim().toLowerCase()));
+  if (!person) return true;
+  const [pending] = await db
+    .select()
+    .from(entryLinks)
+    .where(and(eq(entryLinks.personId, person.id), unspent()));
+  return !pending && (await neverSignedIn(db)).has(person.id);
+}
+
+const usable = (token: string) => and(eq(entryLinks.tokenHash, hash(token)), unspent());
 const spent = () =>
   new DomainError('invalid', 'Este link expirou ou já foi usado. Peça outro a quem enviou.');
 

@@ -15,6 +15,8 @@ the same for a person and for an AI agent. An agent should also read [For agents
 | [Tailscale](https://tailscale.com) at work  | `--https tailscale` | HTTPS certificates enabled in the Tailscale admin console. Only your network gets in    |
 | A proxy or tunnel already running           | `--https proxy`     | Point it at `127.0.0.1:3000`                                                            |
 
+  A name that exists only inside your network, such as `nexo.localhost` or `nexo.lan`, is good for a rehearsal and
+  not for a team: no public authority certifies it, so browsers warn and `./nexo check` keeps failing that one line.
 - A way in for people. Without any setup, Nexo makes **one-time links**: you invite someone and send them their
   link. With Google Workspace, people can **sign in with Google** instead: [google-setup.md](google-setup.md).
   You can start with links and turn Google on later; people keep their history if the e-mail is the same.
@@ -29,7 +31,11 @@ git clone ADDRESS-OF-THIS-REPOSITORY nexo && cd nexo
 It writes `.env`, builds, starts, gets the certificate, checks everything and prints a link for the first
 administrator. Open that link yourself: whoever opens it becomes the administrator.
 
-Run `./nexo setup` again to change something. What you leave out stays as it is. To use Google:
+The command ends with exit code 0 only when every check passed. On a new domain, the DNS record can take a while:
+run `./nexo check` again later.
+
+Run `./nexo setup` again to change something. What you leave out stays as it is, and a link still to be opened
+keeps working. `./nexo link` makes another and cancels the one before. To use Google:
 
 ```sh
 ./nexo setup --google client_secret.json --domains example.com
@@ -78,7 +84,9 @@ Then:
 
 - Work on the machine that will host it, in a clone of this repository. Confirm with the person that this is the
   right machine before starting anything on it.
-- Run `./nexo setup` with the options. Never edit `.env` by hand, print it, or ask for a secret in the chat.
+- Run `./nexo setup` with the options. Do not edit what it wrote in `.env`, print
+  the file, or ask for a secret in the chat. The only settings to add by hand are those of
+  [Google Chat](google-setup.md) and `DEFAULT_ROLE`, `HTTP_PORT` and `HTTPS_PORT`; then run `./nexo up`.
 - Read each `fail` line, do its `Next`, and run `./nexo check` until its exit code is 0.
 - If the DNS record or a firewall is not yours to change, say exactly which record or port is needed, and stop.
 - Hand over only when `./nexo check` passes. Give the person the link of the first administrator and do not open

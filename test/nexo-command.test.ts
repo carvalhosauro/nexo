@@ -39,6 +39,8 @@ test('what is missing or wrong is said with the next step, and nothing is writte
     [['--url', URL], '--admin'],
     [['--url', URL, '--admin', 'a@example.com', '--https', 'nginx'], 'caddy, tailscale or proxy'],
     [['--url', URL, '--admin', 'a@example.com', '--google', 'x.json'], 'domains get in'],
+    [['--url', URL, '--admin', 'chefe'], 'chefe is not an e-mail'],
+    [['--url', URL, '--admin', 'a@example.com', '--timezone', 'Recife'], 'not a timezone'],
     [['--url'], 'needs a value'],
   ] as const) {
     const { code, text } = await setup(...args);
@@ -91,6 +93,7 @@ test('restore puts back the chosen file, after saving what was there', async () 
   await mkdir(join(dir, 'bin'), { recursive: true });
   const docker = `#!/bin/sh
 case "$*" in
+*"ps -q"*) [ -f '${dir}/stopped' ] || echo id ;;
 *pg_dump*) printf now ;;
 *"pg_restore --list"*) grep -q chosen ;;
 *"pg_restore"*) cat >'${dir}/restored' ;;
@@ -98,11 +101,18 @@ esac
 `;
   await writeFile(join(dir, 'bin/docker'), docker);
   await chmod(join(dir, 'bin/docker'), 0o755);
+  // The check at the end would ask the real address.
+  await writeFile(join(dir, 'bin/curl'), '#!/bin/sh\n');
+  await chmod(join(dir, 'bin/curl'), 0o755);
   await writeFile(join(dir, 'old.dump'), 'chosen');
   expect((await nexo('restore', 'old.dump')).text).toContain('--yes');
+  expect((await nexo('restore', 'gone.dump', '--yes')).text).toContain('gone.dump does not exist');
+  await writeFile(join(dir, 'stopped'), '');
+  expect((await nexo('backup')).text).toContain('Next: ./nexo up');
+  await rm(join(dir, 'stopped'));
   expect((await nexo('restore', 'client.json', '--yes')).text).toContain('not a backup');
-  const { code, text } = await nexo('restore', 'old.dump', '--yes');
-  expect(code).toBe(0);
+  const { text } = await nexo('restore', 'old.dump', '--yes');
+  expect(text).toContain('Restored from old.dump');
   expect(await readFile(join(dir, 'restored'), 'utf8')).toBe('chosen');
   const saved = /Saved in (\S+)/.exec(text)?.[1] ?? '';
   expect(await readFile(join(dir, saved), 'utf8')).toBe('now');

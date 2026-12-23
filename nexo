@@ -25,7 +25,7 @@ usage() {
 ./nexo check            what works and what does not, with the next step
 ./nexo link EMAIL       a link that signs someone in (servers without Google)
 ./nexo backup           saves the database now, besides the daily copy in ./backups
-./nexo restore FILE     puts a backup in the place of what the server has
+./nexo restore FILE --yes   puts a backup in the place of what the server has
 ./nexo update           saves, gets the new version and restarts
 ./nexo up | down | logs
 TEXT
@@ -46,6 +46,11 @@ need_docker() {
   have docker || die "Docker is not installed. Next: https://docs.docker.com/engine/install/"
   docker info >/dev/null 2>&1 || die "Docker does not answer. Next: start it, or add this user to the docker group"
   docker compose version >/dev/null 2>&1 || die "Docker Compose is missing. Next: install docker-compose-plugin"
+}
+need_running() {
+  need_setup
+  need_docker
+  [ -n "$(compose ps -q --status running "$1")" ] || die "The server is stopped. Next: ./nexo up"
 }
 need_setup() { [ -n "$(setting POSTGRES_PASSWORD)" ] || die "Not set up. Next: ./nexo setup"; }
 
@@ -98,6 +103,8 @@ setup() {
     esac
     shift 2
   done
+  [ -z "$zone" ] || [ ! -d /usr/share/zoneinfo ] || [ -f "/usr/share/zoneinfo/$zone" ] ||
+    die "$zone is not a timezone. Next: a name such as America/Sao_Paulo; timedatectl list-timezones shows all"
   https=${https:-$(setting HTTPS_BY)}
   https=${https:-caddy}
   case $https in caddy | proxy | tailscale) ;; *) die "--https is caddy, tailscale or proxy" ;; esac
@@ -110,7 +117,7 @@ setup() {
   *) die "--url must start with https://" ;;
   esac
   admin=${admin:-$(setting ADMIN_EMAILS)}
-  case $admin in *@*.*) ;; *) die "Missing who runs it. Next: --admin you@example.com" ;; esac
+  case $admin in *@*.*) ;; ?*) die "$admin is not an e-mail. Next: --admin you@example.com" ;; *) die "Missing who runs it. Next: --admin you@example.com" ;; esac
 
   if [ -n "$google" ]; then
     domains=${domains:-$(setting ALLOWED_DOMAINS)}
@@ -142,14 +149,17 @@ setup() {
       say "fail  Tailscale did not publish it. Next: sudo tailscale serve --bg $(setting HOST_PORT)"
   fi
   wait_public
-  check || :
+  result=0
+  check || result=1
   first_admin
+  return $result
 }
 
+untrusted() { case $problem in *"issuer certificate"* | *"self-signed"* | *"self signed"*) ;; *) return 1 ;; esac; }
 # A new certificate takes some seconds.
 wait_public() {
   tries=0
-  until answers "$(setting PUBLIC_URL)" >/dev/null || [ $tries -ge 10 ]; do
+  until problem=$(answers "$(setting PUBLIC_URL)") || untrusted || [ $tries -ge 10 ]; do
     tries=$((tries + 1))
     sleep 3
   done
@@ -161,8 +171,13 @@ first_admin() {
     return
   fi
   for email in $(setting ADMIN_EMAILS | tr ',' ' '); do
-    say "next  $email signs in once, within 7 days, with this link:"
-    link "$email"
+    fresh=$(compose exec -T app bun run src/sign-in-link.ts "$email" --first)
+    if [ -n "$fresh" ]; then
+      say "next  $email signs in once, within 7 days, with this link:"
+      say "$fresh"
+    else
+      say "ok    $email is in already, or has a link still to open. For another, which cancels that one: ./nexo link $email"
+    fi
   done
 }
 
@@ -171,7 +186,7 @@ up() {
   need_setup
   [ "$(setting COMPOSE_PROFILES)" != https ] || check_ports
   mkdir -p backups
-  say "...   Building and starting. The first time takes a few minutes"
+  say "...   Building and starting. On a new machine this takes a few minutes"
   compose up -d --build --wait --quiet-pull >.up.log 2>&1 || {
     tail -20 .up.log >&2
     compose logs --tail 20 app >&2 || :
@@ -182,8 +197,8 @@ up() {
 }
 
 link() {
-  need_setup
   [ $# -eq 1 ] || die "Whose link? Next: ./nexo link ana@example.com"
+  need_running app
   compose exec -T app bun run src/sign-in-link.ts "$1"
 }
 
@@ -195,7 +210,7 @@ save() {
   mv "$1.part" "$1"
 }
 backup() {
-  need_setup
+  need_running db
   mkdir -p backups
   saved="backups/manual-$(date +%F-%H%M%S).dump"
   save "$saved"
@@ -205,9 +220,11 @@ backup() {
 restore() {
   need_setup
   file=${1:-}
-  [ -f "$file" ] || die "Which file? Next: ls backups, then ./nexo restore backups/FILE --yes"
+  [ -z "$file" ] || [ -f "$file" ] || die "$file does not exist. Next: ls backups"
+  [ -n "$file" ] || die "Which file? Next: ls backups, then ./nexo restore backups/FILE --yes"
   [ "${2:-}" = --yes ] || die "This replaces everything the server has now. Next: repeat with --yes at the end"
-  compose exec -T db pg_restore --list <"$file" >/dev/null 2>&1 || die "$file is not a backup of Nexo"
+  need_running db
+  compose exec -T db pg_restore --list <"$file" >/dev/null 2>&1 || die "$file is not a backup of Nexo. Next: ls backups"
   backup
   compose stop app backup >/dev/null 2>&1
   compose exec -T db dropdb -U decisions --force decisions
@@ -216,6 +233,7 @@ restore() {
     die "It did not go back whole. Next: ./nexo restore $saved --yes"
   up
   say "ok    Restored from $file"
+  check
 }
 
 update() {
@@ -228,6 +246,14 @@ update() {
 }
 
 failed=0
+# Backups are here; the database and the image are where Docker keeps its data.
+check_disk() {
+  for place in "$@"; do
+    free=$(df -Pm "$place" 2>/dev/null | awk 'NR == 2 { print $4 }')
+    [ "${free:-2048}" -ge 2048 ] ||
+      report warn "Only $free MB free on the disk of $place. Next: free some space there; an update needs about 2 GB"
+  done
+}
 report() {
   printf '%-5s %s\n' "$1" "$2"
   [ "$1" != fail ] || failed=1
@@ -253,10 +279,14 @@ check() {
   if problem=$(answers "$url"); then
     report ok "$url answers with a valid certificate"
   else
-    report fail "$url does not answer: ${problem:-no connection}"
+    report fail "$url: ${problem:-no connection}"
     case $(setting HTTPS_BY) in
-    caddy) say "      Next: the name must point to this machine, with ports 80 and 443 open. See: docker compose logs caddy" ;;
-    tailscale) say "      Next: tailscale serve status" ;;
+    caddy) ! untrusted || problem=own ;;
+    esac
+    case $(setting HTTPS_BY)$problem in
+    caddyown) say "      Next: it answers, but with a certificate that Caddy signed itself, so browsers warn. A name that exists only inside your network gets this. Use a public domain or --https tailscale" ;;
+    caddy*) say "      Next: the name must point to this machine, with ports 80 and 443 open. See: docker compose logs caddy" ;;
+    tailscale*) say "      Next: tailscale serve status" ;;
     *) say "      Next: point your proxy at 127.0.0.1:$(setting HOST_PORT)" ;;
     esac
   fi
@@ -265,14 +295,13 @@ check() {
   else
     report ok "People sign in with one-time links"
   fi
-  newest=$(find backups -name '*.dump' -mtime -2 2>/dev/null | sort | tail -1)
+  newest=$(find backups -name 'daily-*.dump' -mtime -2 2>/dev/null | sort | tail -1)
   if [ -n "$newest" ]; then
-    report ok "Backup from the last two days: $newest"
+    report ok "Daily backup from the last two days: $newest"
   else
-    report warn "No backup from the last two days. Next: docker compose logs backup"
+    report warn "No daily backup from the last two days. Next: docker compose logs backup"
   fi
-  free=$(df -Pm . | awk 'NR == 2 { print $4 }')
-  [ "$free" -ge 2048 ] || report warn "Only $free MB of disk left"
+  check_disk . "$(docker info --format '{{.DockerRootDir}}')"
   return $failed
 }
 
@@ -280,7 +309,7 @@ case ${1:-help} in
 setup | check | link | restore) command=$1; shift; "$command" "$@" ;;
 backup | update | up) "$1" ;;
 down) need_setup; compose --profile https down ;;
-logs) need_setup; compose logs --tail "${2:-100}" app ;;
+logs) need_running app; compose logs --tail "${2:-100}" app ;;
 help | -h | --help) usage ;;
-*) usage >&2; exit 2 ;;
+*) usage >&2; printf '\nfail  Unknown command %s\n' "$1" >&2; exit 2 ;;
 esac

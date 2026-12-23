@@ -1,6 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
-import { operatorLink } from '../src/auth/links';
+import { needsFirstLink, operatorLink } from '../src/auth/links';
 import { createSession, hash } from '../src/auth/sessions';
 import type { Db } from '../src/db/client';
 import { auditLog, entryLinks, people, sessions } from '../src/db/schema';
@@ -33,6 +33,7 @@ test('without Google keys people get in with links, and half of the keys is refu
   expect(testEnv({ ...NO_GOOGLE, DEV_LOGIN: '1' }).signIn).toBe('dev');
   expect(() => testEnv({ GOOGLE_CLIENT_SECRET: '' })).toThrow('Set GOOGLE_CLIENT_ID');
   expect(() => loadEnv({ PUBLIC_URL: BASE })).toThrow();
+  expect(() => testEnv({ TIMEZONE: 'Recife' })).toThrow('TIMEZONE');
 });
 
 test('the first administrator comes in from the server, and gives their name', async () => {
@@ -48,7 +49,7 @@ test('the first administrator comes in from the server, and gives their name', a
   expect((await app.request(url, { headers: { cookie } })).headers.get('location')).toBe('/');
   expect((await enter(url)).status).toBe(422);
   expect((await open(url)).status).toBe(422);
-  expect(operatorLink(db, env, 'ninguem@example.com')).rejects.toThrow('not invited');
+  expect(operatorLink(db, env, 'ninguem@example.com')).rejects.toThrow('was not invited');
 });
 
 test('each invited person gets their own link, shown once', async () => {
@@ -154,4 +155,20 @@ test('someone who is in brings in their phone by themselves, and only for a few 
   expect(await outside.text()).not.toContain('/enter/');
   const google = await webClient(testApp(db), db, lia.id);
   expect((await google.post('/my-link', {})).status).toBe(404);
+});
+
+test('running setup again does not cancel a link still to open, nor offers one to who is in', async () => {
+  const email = 'nova@example.com';
+  const bia = await makePerson(db, { email });
+  expect(await needsFirstLink(db, email)).toBe(true);
+  const url = await operatorLink(db, env, email);
+  expect(await needsFirstLink(db, email)).toBe(false);
+  await db
+    .update(entryLinks)
+    .set({ expiresAt: new Date(0) })
+    .where(eq(entryLinks.personId, bia.id));
+  expect(await needsFirstLink(db, email)).toBe(true);
+  expect((await enter(url)).status).toBe(422);
+  await enter(await operatorLink(db, env, email));
+  expect(await needsFirstLink(db, email)).toBe(false);
 });

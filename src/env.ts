@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+function isTimezone(name: string): boolean {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone: name }));
+  } catch {
+    return false;
+  }
+}
+
 const list = z
   .string()
   .default('')
@@ -18,7 +26,10 @@ const schema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().default(''),
   ALLOWED_DOMAINS: list,
   ADMIN_EMAILS: list,
-  TIMEZONE: z.string().default('America/Sao_Paulo'),
+  TIMEZONE: z
+    .string()
+    .default('America/Sao_Paulo')
+    .refine(isTimezone, 'TIMEZONE must be a name such as America/Sao_Paulo'),
   MODEL_CACHE_DIR: z.string().default('.models'),
   SEMANTIC_SEARCH: z.string().default('on'),
   GOOGLE_CHAT_SERVICE_ACCOUNT: z.string().default(''),
