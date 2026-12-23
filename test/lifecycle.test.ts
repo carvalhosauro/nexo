@@ -2,6 +2,7 @@ import { beforeAll, expect, test } from 'bun:test';
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../src/db/client';
 import { auditLog, responses } from '../src/db/schema';
+import { draftSchema, parse } from '../src/decisions/draft';
 import { myQueue } from '../src/decisions/lists';
 import { getDecision } from '../src/decisions/read';
 import { redactRevision } from '../src/decisions/redact';
@@ -307,4 +308,18 @@ test('invalid content is refused', async () => {
     'invalid',
   );
   expect(await errorCode(getDecision(db, 999_999))).toBe('not_found');
+});
+
+test('a decision cannot be dated in the future, but tomorrow may be today elsewhere', () => {
+  const on = (days: number) => ({
+    title: 'Prazo de troca',
+    featureId: 1,
+    decidedOn: {
+      date: new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10),
+      precision: 'day',
+    },
+  });
+  const day = (days: number) => parse(draftSchema.pick({ decidedOn: true }), on(days));
+  expect(day(1).decidedOn?.precision).toBe('day');
+  expect(() => day(3)).toThrow('decidedOn');
 });

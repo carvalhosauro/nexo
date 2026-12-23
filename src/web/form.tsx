@@ -1,3 +1,4 @@
+import { dayOf } from '../dates';
 import type { DecisionSummary } from '../decisions/lists';
 import type { DecisionView } from '../decisions/read';
 import type { Key } from '../i18n';
@@ -102,7 +103,12 @@ function DecidedBy({ view, values: v, people }: Part & { people: Context['people
         </label>
         <label class="field">
           <span>{t('form.decidedOn')}</span>
-          <input type="date" name="decided_on" value={v.decidedOn} />
+          <input
+            type="date"
+            name="decided_on"
+            value={v.decidedOn}
+            max={dayOf(new Date(), view.timezone)}
+          />
         </label>
         <label class="box">
           <input type="checkbox" name="decided_month" value="1" checked={v.decidedMonth} />

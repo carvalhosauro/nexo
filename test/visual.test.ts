@@ -35,17 +35,17 @@ async function record(over: Partial<Parameters<typeof draft>[0]> = {}) {
 test('activity counts decisions by the month they were made, with empty months kept', async () => {
   const f = await makeFeature(db);
   const on = (date: string) => ({ decidedOn: { date, precision: 'day' as const } });
-  for (const date of ['2026-12-01', '2026-12-31', '2026-10-15', '2025-12-31']) {
+  for (const date of ['2025-12-01', '2025-12-31', '2025-10-15', '2024-12-31']) {
     await record({ featureId: f.id, ...on(date) });
   }
-  const activity = await activityByMonth(db, new Date('2026-12-23T12:00:00Z'), TZ);
+  const activity = await activityByMonth(db, new Date('2025-12-23T12:00:00Z'), TZ);
   const months = activity.of((x) => x.featureId === f.id);
   expect(months).toHaveLength(12);
-  expect(months[0]).toEqual({ month: '2026-01', count: 0 });
+  expect(months[0]).toEqual({ month: '2025-01', count: 0 });
   expect(months.slice(-3)).toEqual([
-    { month: '2026-10', count: 1 },
-    { month: '2026-11', count: 0 },
-    { month: '2026-12', count: 2 },
+    { month: '2025-10', count: 1 },
+    { month: '2025-11', count: 0 },
+    { month: '2025-12', count: 2 },
   ]);
 });
 

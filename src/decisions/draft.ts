@@ -52,7 +52,11 @@ export const draftSchema = z.object({
     .nullish()
     .transform((v) => v ?? null),
   decidedOn: z
-    .object({ date: z.iso.date(), precision: z.enum(['day', 'month']) })
+    .object({
+      // One day of slack: it may be tomorrow already where the person is.
+      date: z.iso.date().refine((d) => Date.parse(d) <= Date.now() + 86_400_000, 'in the future'),
+      precision: z.enum(['day', 'month']),
+    })
     .nullish()
     .transform((v) => v ?? null),
   approverIds: ids,
