@@ -5,7 +5,8 @@ import {
   type Todo,
   todos,
 } from '../decisions/coverage';
-import { FeaturesFrame } from './features';
+import type { Context } from '../taxonomy';
+import { FeaturesFrame, NoFeatures } from './features';
 import { Icon } from './icon';
 import { asset, may, type View } from './layout';
 import { CoverageMap } from './map';
@@ -175,10 +176,17 @@ function Tools({ view }: { view: View }) {
   );
 }
 
-export function MapPage(props: Props & { hasAreas: boolean }) {
-  const { view, features, links, now, hasAreas } = props;
+export function MapPage(props: Props & { areas: Context['areas'] }) {
+  const { view, features, links, now, areas } = props;
+  if (features.length === 0) {
+    return (
+      <FeaturesFrame view={view} hasAreas={areas.length > 0} hasFeatures={false}>
+        <NoFeatures view={view} />
+      </FeaturesFrame>
+    );
+  }
   return (
-    <FeaturesFrame view={view} hasAreas={hasAreas} hasFeatures={features.length > 0}>
+    <FeaturesFrame view={view} hasAreas hasFeatures>
       <div class="coverage">
         <Todos view={view} features={features} />
         {/* It moves on its own, so the keyboard has to reach it. */}

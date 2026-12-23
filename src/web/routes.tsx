@@ -30,6 +30,7 @@ import {
 import { decisionRoutes } from './decision-routes';
 import { formRoutes } from './form-routes';
 import { document, Layout, makeView, STATUSES, type View } from './layout';
+import { organizeRoutes } from './organize';
 import { overviewRoutes } from './overview';
 import { QueuePage } from './queue';
 import { field, form, optionalId } from './request';
@@ -153,6 +154,7 @@ export function webRoutes(deps: Deps): Hono {
   web.route('/', formRoutes(deps));
   web.route('/', decisionRoutes(deps));
   web.route('/', overviewRoutes(deps));
+  web.route('/', organizeRoutes(deps));
   web.route('/', welcomeRoutes(deps));
 
   web.post('/lang', async (c) => {

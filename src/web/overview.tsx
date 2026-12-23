@@ -29,7 +29,7 @@ export function overviewRoutes({ db, env }: Deps): Hono<WebVars> {
       coverage(db, now, env.timezone),
       listContext(db),
     ]);
-    return { features, hasAreas: areas.length > 0, now };
+    return { features, areas, now };
   }
 
   web.get('/features', async (c) => {

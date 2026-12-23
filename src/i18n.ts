@@ -38,6 +38,9 @@ const ERRORS: Record<string, string> = {
   'Feature não encontrada': 'Feature not found',
   'Idempotency-Key já usada com outro conteúdo': 'Idempotency-Key already used with other content',
   'Indique ao menos um aprovador': 'Choose at least one approver',
+  'Já existe uma feature com esse nome nesta área':
+    'This area already has a feature with that name',
+  'Já existe uma área com esse nome': 'There is already an area with that name',
   'Já há um pedido de revogação aguardando': 'There is already a request to revoke',
   'Já há um porquê sugerido aguardando aprovação':
     'There is already a suggested reason awaiting approval',
@@ -54,6 +57,7 @@ const ERRORS: Record<string, string> = {
   'Só administradores': 'Administrators only',
   'Só administradores ocultam texto': 'Only administrators can hide text',
   'Só administradores dão este perfil': 'Only administrators can give this profile',
+  'Só dá para apagar uma área sem features': 'Only an area without features can be deleted',
   'Só gestores e administradores': 'Managers and administrators only',
   'Só quem aprovou a decisão antiga libera a troca':
     'Only who approved the old decision can release the replacement',

@@ -31,7 +31,7 @@ docker compose -f docker-compose.try.yml up --build
 ```
 
 1. Open <http://localhost:3000> and sign in as `you@example.com`, which is an administrator there.
-2. In **Administration → Areas**, add an area, such as `Store`. In **Features**, add a feature.
+2. In **Features**, create an area, a part of the product such as `Store`. Inside it, create a feature.
 3. Choose **New decision**, fill it in, mark yourself under **Who approves** and save.
 4. Approve it. It is now in force.
 

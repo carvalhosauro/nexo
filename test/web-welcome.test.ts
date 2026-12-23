@@ -66,7 +66,7 @@ test('the steps follow the profile and what was already done', async () => {
 
   const manager = await makePerson(db, { name: 'Gil', role: 'manager' });
   const plan = await text((await webClient(app, db, manager.id)).get('/welcome'));
-  expect(plan).toContain('/admin/areas');
+  expect(plan).toContain('/features#new-area');
   expect(plan).toContain('/admin/people');
 });
 

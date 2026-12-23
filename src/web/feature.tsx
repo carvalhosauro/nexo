@@ -66,7 +66,14 @@ export function FeaturePage(props: {
           </p>
           <h1>{feature.name}</h1>
         </div>
-        {entries.length > 0 && record}
+        <div class="actions">
+          {may(view, 'manager') && (
+            <a class="button second" href={`/f/${feature.id}/edit`}>
+              {t('action.edit')}
+            </a>
+          )}
+          {entries.length > 0 && record}
+        </div>
       </header>
       {entries.length === 0 ? (
         <section class="empty">

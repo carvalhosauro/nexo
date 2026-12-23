@@ -334,7 +334,7 @@ if (picker?.showPopover) {
   const heading = document.querySelector('h1[data-decision]');
   if (heading) setupSwitcher(heading, attach);
   for (const select of document.querySelectorAll(
-    '.filters select:not([name=status]), .timeline-filters select, form[data-guard] select[name=feature]',
+    '.filters select:not([name=status]), .timeline-filters select, form[data-guard] select[name=feature], form.group select',
   )) {
     setupSelect(select, attach);
   }

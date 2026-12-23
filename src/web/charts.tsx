@@ -64,7 +64,7 @@ export function CoverageBar({ view, features }: { view: View; features: FeatureC
   const count = (health: Health) => features.filter((f) => f.health === health).length;
   const label = HEALTHS.map((h) => `${view.t(`health.${h}`)}: ${count(h)}`).join(', ');
   return (
-    <div class="coverage">
+    <div class="covered">
       <Segments
         name="coverage-bar"
         label={label}

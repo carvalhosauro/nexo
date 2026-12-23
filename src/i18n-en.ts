@@ -146,7 +146,8 @@ export const en: Record<Key, string> = {
   'response.contest': 'Contested',
   'response.ack': 'Acknowledged',
 
-  'features.hint': 'How many decisions each feature has and what is still missing.',
+  'features.hint':
+    'An area is a part of the product. A feature is something inside it. Decisions belong to features.',
   'features.list': 'List',
   'features.map': 'Map',
   'map.title': 'Coverage map',
@@ -183,7 +184,6 @@ export const en: Record<Key, string> = {
   'fix.open': 'Settle the decision',
   'fix.asked': 'See the request',
   'fix.empty': 'Record a decision',
-  'features.manage': 'Manage features',
   'features.none': 'No features yet.',
   'features.noneHint': 'Create the first one when you record a decision.',
   'features.last': 'Last decision {ago}',

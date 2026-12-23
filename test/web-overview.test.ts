@@ -8,7 +8,7 @@ import { linkDecisions } from '../src/decisions/links';
 import { approve } from '../src/decisions/respond';
 import { proposeRevocation } from '../src/decisions/retire';
 import { createDecision } from '../src/decisions/write';
-import { markConsulted } from '../src/taxonomy';
+import { listContext, markConsulted } from '../src/taxonomy';
 import { makeView } from '../src/web/layout';
 import { ago } from '../src/web/parts';
 import { testApp, webClient } from './http-support';
@@ -51,7 +51,8 @@ test('without features, the page says how to start', async () => {
   const boss = await makePerson(empty, { role: 'admin', lang: 'pt-BR' });
   const someone = await makePerson(empty, { lang: 'pt-BR' });
   const seen = main(await html(await webClient(site, empty, boss.id), '/features'));
-  expect(seen).toContain('href="/admin/areas"');
+  expect(seen).toContain('action="/areas"');
+  expect(seen).toContain('Uma parte grande do produto');
   const told = main(await html(await webClient(site, empty, someone.id), '/features'));
   expect(told).toContain('Peça a um administrador');
   expect(told).not.toContain('/admin/');
@@ -88,10 +89,36 @@ test('the menu leads to features and marks it on a feature page', async () => {
   expect(await html(member, `/d/${d.number}`)).toMatch(/href="\/" aria-current="page"/);
 });
 
-test('only an administrator sees the link to manage features', async () => {
-  await makeFeature(db);
-  expect(main(await html(admin, '/features'))).toContain('href="/admin/features"');
-  expect(main(await html(member, '/features'))).not.toContain('href="/admin/features"');
+test('areas and features are organized from the list itself', async () => {
+  await admin.post('/areas', { names: 'Balcão, Cozinha\nEstoque' });
+  const areas = (await listContext(db)).areas.map((a) => a.name);
+  expect(areas).toEqual(expect.arrayContaining(['Balcão', 'Cozinha', 'Estoque']));
+  const vazia = main(await html(member, '/features'));
+  expect(vazia).toContain('Balcão');
+  expect(vazia).toContain('Nenhuma feature nesta área ainda.');
+  expect(vazia).toContain('Nova feature em Balcão');
+  expect(vazia).not.toContain('Nova área');
+  expect(vazia).not.toContain('Editar área');
+  const id = /id="area-(\d+)"(?:(?!id="area-)[\s\S])*Nova feature em Balcão/.exec(vazia)?.[1] ?? '';
+
+  const made = await member.post('/features', { area: id, name: 'Senha de espera' });
+  expect(made.headers.get('location')).toMatch(/^\/features\?done=done\.saved#feature-\d+$/);
+  const featureId = /\d+$/.exec(made.headers.get('location') ?? '')?.[0];
+  const near = await member.post('/features', { area: id, name: 'Senha da espera' });
+  expect(near.status).toBe(422);
+  expect(await near.text()).toContain('É outra coisa, criar mesmo assim');
+  const same = await member.post('/features', { area: id, name: 'Senha de Espera' });
+  expect(await same.text()).not.toContain('criar mesmo assim');
+
+  const list = main(await html(admin, '/features'));
+  expect(list).toContain('Nova área');
+  expect(list).toContain(`href="/f/${featureId}/edit"`);
+  const change = { area: id, name: 'Fila' };
+  expect((await admin.post(`/f/${featureId}/edit`, change)).status).toBe(302);
+  expect((await admin.post(`/areas/${id}`, { name: 'Atendimento' })).status).toBe(302);
+  const after = main(await html(member, '/features'));
+  expect(after).toContain('Atendimento');
+  expect(after).toContain('Fila');
 });
 
 test('how long ago is told in the unit people would use', () => {

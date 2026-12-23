@@ -131,15 +131,15 @@ authenticated and anonymous flows, including native forms without JavaScript.
 
 ## Interaction inventory
 
-| Entity                   | Actions and states                                                                                                          |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| Decisions and revisions  | Search, filter, create, edit, open history and copy a link. Mark superseded and revoked items and retain their audit trail. |
-| Reviews and dependencies | Approve, contest, acknowledge, link or unlink. Show pending work in the queue and a finished state when it clears.          |
-| Areas and features       | Add areas, create a feature while writing a decision, rename or merge in administration. Confirm merges and redactions.     |
-| Features and coverage    | List by area or see the map. Show health, the last decision, quiet features and those in use without a recent decision.     |
-| Timelines                | Read the story of a decision, a feature or the product. Filter by area and feature, load older months.                      |
-| People                   | Invite, change role, deactivate or reactivate. Show inactive membership and confirm loss of access.                         |
-| Drafts and preferences   | Expand optional inputs, add rows, flag invalid fields, protect unsaved work, switch language and undo theme changes.        |
+| Entity                   | Actions and states                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Decisions and revisions  | Search, filter, create, edit, open history and copy a link. Mark superseded and revoked items and retain their audit trail.   |
+| Reviews and dependencies | Approve, contest, acknowledge, link or unlink. Show pending work in the queue and a finished state when it clears.            |
+| Areas and features       | Created, renamed, moved and joined from the features list, inside their area. Say what each is. Confirm merges and deletions. |
+| Features and coverage    | List by area or see the map. Show health, the last decision, quiet features and those in use without a recent decision.       |
+| Timelines                | Read the story of a decision, a feature or the product. Filter by area and feature, load older months.                        |
+| People                   | Invite, change role, deactivate or reactivate. Show inactive membership and confirm loss of access.                           |
+| Drafts and preferences   | Expand optional inputs, add rows, flag invalid fields, protect unsaved work, switch language and undo theme changes.          |
 
 Keep applied filters visible as part of the search form. Float transient actions above it.
 Use 240 ms ease-out to open and 150 ms ease-in to close. Respect reduced motion and keep native

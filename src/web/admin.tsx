@@ -7,29 +7,17 @@ import type { Deps } from '../deps';
 import { exportAll } from '../export';
 import type { Key } from '../i18n';
 import { invitePeople, listPeople, neverSignedIn, setPersonActive, setPersonRole } from '../people';
-import {
-  createAreas,
-  createFeature,
-  listContext,
-  mergeFeatures,
-  parseCsv,
-  renameFeature,
-} from '../taxonomy';
 import type { WebVars } from './auth';
-import { featureOptions, Text } from './fields';
+import { Text } from './fields';
 import { chosen } from './form-values';
 import { readInvites } from './invites';
 import { document, Layout, may, type View } from './layout';
-import { Flash, Select } from './parts';
+import { Flash } from './parts';
 import { PeopleList } from './people';
 
 function Frame({ view, title, children }: { view: View; title: Key; children?: unknown }) {
   const { t } = view;
-  const tabs: [string, Key][] = [
-    ['/admin/people', 'admin.people'],
-    ['/admin/areas', 'admin.areas'],
-    ['/admin/features', 'admin.features'],
-  ];
+  const tabs: [string, Key][] = [['/admin/people', 'admin.people']];
   return (
     <Layout view={view} title={t(title)}>
       <nav class="tabs" aria-label={t('nav.admin')}>
@@ -137,129 +125,6 @@ export function adminRoutes({ db, env }: Deps): Hono<WebVars> {
     if (problems.length) return c.html(await peoplePage(c, { text, role, problems }), 422);
     await invitePeople(db, actor, invites, role);
     return back(c, 'people', 'done.invited');
-  });
-
-  app.get('/areas', async (c) => {
-    const view = c.get('view');
-    const { areas, features } = await listContext(db);
-    return c.html(
-      document(
-        <Frame view={view} title="admin.areas">
-          <form class="sheet" method="post">
-            <Text
-              view={view}
-              name="names"
-              label="admin.newAreas"
-              hint="admin.newAreasHint"
-              value=""
-              long
-              required
-            />
-            <button type="submit">{view.t('admin.add')}</button>
-          </form>
-          <ul class="rows">
-            {areas.map((a) => (
-              <li class="row">
-                <a href={`/?area=${a.id}`}>{a.name}</a>
-                <p class="meta">
-                  {features
-                    .filter((f) => f.areaId === a.id)
-                    .map((f) => f.name)
-                    .join(', ')}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </Frame>,
-      ),
-    );
-  });
-  app.post('/areas', async (c) => {
-    const form = await c.req.formData();
-    const names = parseCsv(String(form.get('names') ?? '')).map((row) => row[0] ?? '');
-    await createAreas(db, c.get('actor'), names.filter(Boolean));
-    return back(c, 'areas', 'done.saved');
-  });
-
-  app.get('/features', async (c) => {
-    const view = c.get('view');
-    const { t } = view;
-    const context = await listContext(db);
-    const options = featureOptions(context);
-    return c.html(
-      document(
-        <Frame view={view} title="admin.features">
-          <form class="sheet" method="post">
-            <h2>{t('admin.newFeature')}</h2>
-            <input type="hidden" name="action" value="create" />
-            <div class="repeat">
-              <Select
-                name="area"
-                label={t('search.area')}
-                options={context.areas.map((a) => ({ value: a.id, label: a.name }))}
-              />
-              <label class="field grow">
-                <span>{t('form.featureName')}</span>
-                <input name="name" required maxlength={120} />
-              </label>
-            </div>
-            <button type="submit">{t('admin.add')}</button>
-          </form>
-          <form class="sheet" method="post">
-            <h2>{t('admin.merge')}</h2>
-            <p>{t('admin.mergeHint')}</p>
-            <input type="hidden" name="action" value="merge" />
-            <div class="repeat">
-              <Select name="feature" label={t('admin.mergeFrom')} options={options} empty="" />
-              <Select name="into" label={t('admin.mergeInto')} options={options} empty="" />
-            </div>
-            <button type="submit" class="danger" data-confirm={t('admin.confirmMerge')}>
-              {t('admin.merge')}
-            </button>
-          </form>
-          <h2>{t('admin.rename')}</h2>
-          <ul class="rows">
-            {context.features.map((f) => (
-              <li class="row">
-                <form class="repeat" method="post">
-                  <input type="hidden" name="action" value="rename" />
-                  <input type="hidden" name="feature" value={f.id} />
-                  <label class="field grow">
-                    <span>{f.area}</span>
-                    <input name="name" value={f.name} required maxlength={120} />
-                  </label>
-                  <button type="submit" class="second">
-                    {t('admin.rename')}
-                  </button>
-                </form>
-                {f.aliases.length > 0 && (
-                  <p class="meta">{t('admin.aliases', { names: f.aliases.join(', ') })}</p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </Frame>,
-      ),
-    );
-  });
-  app.post('/features', async (c) => {
-    const form = await c.req.formData();
-    const actor = c.get('actor');
-    const field = (name: string) => String(form.get(name) ?? '');
-    if (field('action') === 'merge') {
-      await mergeFeatures(
-        db,
-        actor,
-        chosen(field('feature'), 'feature'),
-        chosen(field('into'), 'feature'),
-      );
-    } else if (field('action') === 'rename') {
-      await renameFeature(db, actor, chosen(field('feature'), 'feature'), field('name'));
-    } else {
-      const areaId = chosen(field('area'), 'area');
-      await createFeature(db, actor, { areaId, name: field('name'), confirmed: true });
-    }
-    return back(c, 'features', 'done.saved');
   });
 
   app.get('/export', async (c) => {

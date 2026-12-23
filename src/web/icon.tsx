@@ -1,6 +1,7 @@
 const paths = {
   check: 'm5 12 4 4L19 6',
   minus: 'M5 12h14',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   previous: 'm15 6-6 6 6 6',
   next: 'm9 6 6 6-6 6',

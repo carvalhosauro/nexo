@@ -15,7 +15,7 @@ export function SetupArea({ view }: { view: View }) {
       <h2>{view.t('search.first')}</h2>
       <p>{view.t(admin ? 'search.setup' : 'search.askAdmin')}</p>
       {admin && (
-        <a class="button" href="/admin/areas">
+        <a class="button" href="/features#new-area">
           {view.t('search.addArea')} <Icon name="arrow" />
         </a>
       )}

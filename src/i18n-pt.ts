@@ -145,7 +145,8 @@ export const pt = {
   'response.contest': 'Contestou',
   'response.ack': 'Deu ciência',
 
-  'features.hint': 'Quantas decisões cada feature tem e o que falta registrar.',
+  'features.hint':
+    'Área é uma parte do produto. Feature é algo dentro dela. As decisões ficam nas features.',
   'features.list': 'Lista',
   'features.map': 'Mapa',
   'map.title': 'Mapa de cobertura',
@@ -182,7 +183,6 @@ export const pt = {
   'fix.open': 'Fechar a decisão',
   'fix.asked': 'Ver o pedido',
   'fix.empty': 'Registrar decisão',
-  'features.manage': 'Gerenciar features',
   'features.none': 'Nenhuma feature cadastrada.',
   'features.noneHint': 'Crie a primeira ao registrar uma decisão.',
   'features.last': 'Última decisão {ago}',

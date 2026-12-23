@@ -70,7 +70,7 @@ function AgentHelp({ view, env }: { view: View; env: Env }) {
 }
 
 const ACTIONS: Partial<Record<StepName, { href: string; label: Key }>> = {
-  areas: { href: '/admin/areas', label: 'welcome.areasGo' },
+  areas: { href: '/features#new-area', label: 'welcome.areasGo' },
   people: { href: '/admin/people', label: 'people.invite' },
   record: { href: '/new', label: 'nav.new' },
 };

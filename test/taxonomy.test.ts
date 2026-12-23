@@ -10,7 +10,9 @@ import {
   listContext,
   mergeFeatures,
   parseCsv,
-  renameFeature,
+  removeArea,
+  renameArea,
+  updateFeature,
 } from '../src/taxonomy';
 import { actorOf, draft, errorCode, makeFeature, makePerson, testDb } from './support';
 
@@ -59,9 +61,35 @@ test('merging moves decisions and keeps the old name as an alias', async () => {
 
 test('renaming keeps the previous name as an alias', async () => {
   const f = await makeFeature(db, { name: 'Frete' });
-  await renameFeature(db, actorOf(admin), f.id, 'Entrega');
+  await updateFeature(db, actorOf(admin), f.id, { name: 'Entrega', areaId: f.areaId });
   const found = (await listContext(db)).features.find((x) => x.id === f.id);
   expect(found).toMatchObject({ name: 'Entrega', aliases: ['Frete'] });
+});
+
+test('a feature moves to another area, unless its name is taken there', async () => {
+  const here = await makeFeature(db, { name: 'Selo', area: 'Origem' });
+  const there = await makeFeature(db, { name: 'Outra', area: 'Destino' });
+  const move = { name: 'Selo', areaId: there.areaId };
+  await updateFeature(db, actorOf(admin), here.id, move);
+  const found = (await listContext(db)).features.find((x) => x.id === here.id);
+  expect(found).toMatchObject({ area: 'Destino', aliases: [] });
+  const same = { name: 'OUTRA', areaId: there.areaId };
+  expect(await errorCode(updateFeature(db, actorOf(admin), here.id, same))).toBe('invalid');
+  expect(await errorCode(updateFeature(db, actorOf(member), here.id, move))).toBe('forbidden');
+});
+
+test('an area is renamed, and deleted only when nothing is left in it', async () => {
+  const boss = actorOf(admin);
+  const old = await makeFeature(db, { name: 'Antiga', area: 'Sai' });
+  const kept = await makeFeature(db, { name: 'Fica', area: 'Permanece' });
+  await renameArea(db, boss, old.areaId, 'Vai sair');
+  expect((await listContext(db)).areas.map((a) => a.name)).toContain('Vai sair');
+  expect(await errorCode(renameArea(db, boss, old.areaId, 'Permanece'))).toBe('invalid');
+  expect(await errorCode(removeArea(db, boss, old.areaId))).toBe('invalid');
+  await mergeFeatures(db, boss, old.id, kept.id);
+  expect(await errorCode(removeArea(db, actorOf(member), old.areaId))).toBe('forbidden');
+  await removeArea(db, boss, old.areaId);
+  expect((await listContext(db)).areas.map((a) => a.id)).not.toContain(old.areaId);
 });
 
 test('only admins manage areas and people', async () => {

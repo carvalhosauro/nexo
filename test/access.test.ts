@@ -15,7 +15,7 @@ import {
 } from '../src/decisions/write';
 import { loadEnv } from '../src/env';
 import { invitePeople, setPersonRole } from '../src/people';
-import { createAreas, createFeature, mergeFeatures, renameFeature } from '../src/taxonomy';
+import { createAreas, createFeature, mergeFeatures, updateFeature } from '../src/taxonomy';
 import { agentClient, testApp, testEnv } from './http-support';
 import { actorOf, draft, errorCode, makeFeature, makePerson, testDb } from './support';
 
@@ -95,7 +95,7 @@ test('a manager looks after areas, features and invitations, not after access', 
   const m = actorOf(manager);
   await createAreas(db, m, ['Financeiro']);
   const [a, b] = [await makeFeature(db), await makeFeature(db)];
-  await renameFeature(db, m, a.id, 'Outro nome');
+  await updateFeature(db, m, a.id, { name: 'Outro nome', areaId: a.areaId });
   await mergeFeatures(db, m, a.id, b.id);
   const invited = await invitePeople(
     db,
@@ -118,7 +118,7 @@ test('members do not reorganize the product or invite', async () => {
   const [a, b] = [await makeFeature(db), await makeFeature(db)];
   const tries = [
     createAreas(db, m, ['X']),
-    renameFeature(db, m, a.id, 'X'),
+    updateFeature(db, m, a.id, { name: 'X', areaId: a.areaId }),
     mergeFeatures(db, m, a.id, b.id),
     invitePeople(db, m, [{ email: 'x@example.com', name: 'X' }]),
   ];

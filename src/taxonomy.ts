@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { audit } from './audit';
 import type { Db } from './db/client';
@@ -25,6 +25,51 @@ export async function createAreas(db: Db, actor: Actor, raw: string[]): Promise<
   });
 }
 
+async function areaRow(tx: Db, id: number) {
+  const [row] = await tx.select().from(areas).where(eq(areas.id, id)).for('update');
+  if (!row) throw new DomainError('invalid', 'Área inexistente');
+  return row;
+}
+
+export async function renameArea(db: Db, actor: Actor, id: number, raw: string): Promise<void> {
+  assertRole(actor, 'manager');
+  const name = parse(nameSchema, raw);
+  await db.transaction(async (tx) => {
+    const row = await areaRow(tx, id);
+    if (row.name === name) return;
+    const [taken] = await tx.select().from(areas).where(eq(areas.name, name));
+    if (taken) throw new DomainError('invalid', 'Já existe uma área com esse nome');
+    await tx.update(areas).set({ name }).where(eq(areas.id, id));
+    await audit(tx, actor, 'rename', ['area', id], { from: row.name, to: name });
+  });
+}
+
+/** Deletes an area that holds no feature. */
+export async function removeArea(db: Db, actor: Actor, id: number): Promise<void> {
+  assertRole(actor, 'manager');
+  await db.transaction(async (tx) => {
+    const row = await areaRow(tx, id);
+    const [used] = await tx
+      .select({ id: features.id })
+      .from(features)
+      .where(and(eq(features.areaId, id), isNull(features.mergedInto)))
+      .limit(1);
+    if (used) throw new DomainError('invalid', 'Só dá para apagar uma área sem features');
+    // Features merged into another one follow it to its area.
+    await tx.execute(sql`
+      with recursive trail(id, next) as (
+        select id, merged_into from features where area_id = ${id}
+        union all
+        select t.id, f.merged_into from features f join trail t on f.id = t.next
+      )
+      update features set area_id = kept.area_id
+      from trail t join features kept on kept.id = t.next and kept.merged_into is null
+      where features.id = t.id`);
+    await tx.delete(areas).where(eq(areas.id, id));
+    await audit(tx, actor, 'delete', ['area', id], { name: row.name });
+  });
+}
+
 const norm = (value: unknown) => sql`dt_unaccent(lower(${value}))`;
 
 /** Creates a feature, unless one with a similar name exists and nobody confirmed it is different. */
@@ -36,8 +81,7 @@ export async function createFeature(
   assertRole(actor, 'member');
   const name = parse(nameSchema, input.name);
   return db.transaction(async (tx) => {
-    const [area] = await tx.select().from(areas).where(eq(areas.id, input.areaId)).for('update');
-    if (!area) throw new DomainError('invalid', 'Área inexistente');
+    const area = await areaRow(tx, input.areaId);
     const near = await tx.execute<FeatureRef & { same: boolean }>(sql`
       select f.id, f.name, a.name as area,
         bool_or(${norm(sql`n.name`)} = ${norm(name)} and f.area_id = ${area.id}) as same
@@ -70,20 +114,38 @@ async function liveRow(tx: Db, id: number) {
   return row;
 }
 
-export async function renameFeature(
+/** Changes the name or the area. The previous name still finds it. */
+export async function updateFeature(
   db: Db,
   actor: Actor,
   id: number,
-  rawName: string,
+  change: { name: string; areaId: number },
 ): Promise<void> {
   assertRole(actor, 'manager');
-  const name = parse(nameSchema, rawName);
+  const name = parse(nameSchema, change.name);
   await db.transaction(async (tx) => {
+    const area = await areaRow(tx, change.areaId);
     const row = await liveRow(tx, id);
-    if (row.name === name) return;
-    await tx.update(features).set({ name }).where(eq(features.id, id));
-    await tx.insert(featureAliases).values({ featureId: id, name: row.name }).onConflictDoNothing();
-    await audit(tx, actor, 'rename', ['feature', id], { from: row.name, to: name });
+    if (row.name === name && row.areaId === area.id) return;
+    const [taken] = await tx
+      .select({ id: features.id })
+      .from(features)
+      .where(
+        and(
+          eq(features.areaId, area.id),
+          ne(features.id, id),
+          isNull(features.mergedInto),
+          sql`${norm(features.name)} = ${norm(name)}`,
+        ),
+      );
+    if (taken) throw new DomainError('invalid', 'Já existe uma feature com esse nome nesta área');
+    await tx.update(features).set({ name, areaId: area.id }).where(eq(features.id, id));
+    if (row.name !== name) {
+      const alias = { featureId: id, name: row.name };
+      await tx.insert(featureAliases).values(alias).onConflictDoNothing();
+    }
+    const from = { name: row.name, areaId: row.areaId };
+    await audit(tx, actor, 'update', ['feature', id], { from, to: { name, areaId: area.id } });
   });
 }
 
