@@ -7,7 +7,7 @@ editing and administration.
 The product model comes from README.pt-BR.md, src/web/routes.tsx and src/decisions/read.ts.
 Existing behavior is documented in test/web-read.test.ts, test/web-write.test.ts and src/web/app.js.
 The visual direction takes inspiration from Linear. See the local demo in
-[dark mode](docs/images/nexo-dark.png), [light mode](docs/images/nexo-light.png) and
+[dark mode](docs/images/decision-en-dark.webp), [light mode](docs/images/decision-en-light.webp) and
 [on mobile](docs/images/nexo-mobile-home.png). The sign-in screens for
 [desktop](docs/images/nexo-login.png) and [mobile](docs/images/nexo-mobile.png) show
 development mode. Production uses the Google sign-in button.

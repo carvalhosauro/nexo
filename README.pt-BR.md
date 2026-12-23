@@ -1,9 +1,27 @@
-# Nexo
+<div align="center">
 
-[English](README.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+  <img src="docs/images/logo-light.png" alt="Nexo" width="220">
+</picture>
 
-O Nexo guarda a história das decisões de produto do seu time. Consulte o que mudou, quem aprovou
-e **por quê**, mesmo semanas depois da entrega.
+<h1>Toda decisão tem uma história.</h1>
+
+O Nexo guarda a história das decisões de produto do seu time: o que mudou, quem aprovou<br>
+e <b>por quê</b>, mesmo semanas depois da entrega. Código aberto, no seu servidor.
+
+[Experimentar](#experimentar) · [Usar com o time](#usar-com-o-time) · [Conectar os agentes](#conectar-os-agentes) · [English](README.md)
+
+<a href="https://github.com/carvalhosauro/nexo/actions/workflows/ci.yml"><img src="https://github.com/carvalhosauro/nexo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/decision-pt-dark.webp">
+  <img src="docs/images/decision-pt-light.webp" alt="Uma decisão no Nexo: como era antes, como é agora, o porquê, as opções descartadas e quem aprovou">
+</picture>
+
+## O que ele faz
 
 - **Registra durante o desenvolvimento.** Um plugin para Claude Code e Claude Desktop consulta as
   decisões antes de o agente mexer numa feature, avisa conflitos e propõe o que registrar.
@@ -21,7 +39,24 @@ e **por quê**, mesmo semanas depois da entrega.
 Um servidor por organização, hospedado por você. Nenhum modelo de linguagem roda no servidor. A busca
 usa palavras e um pequeno modelo local, então nenhum texto vai para outro serviço.
 
-![Nexo em tema escuro, com decisões e seus estados](docs/images/nexo-dark.png)
+## Veja como chegou até aqui
+
+Cada feature tem a própria linha do tempo: cada escolha, quanto tempo durou e o motivo da troca.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-pt-dark.webp">
+  <img src="docs/images/story-pt-light.webp" alt="Linha do tempo da feature Cupons: três decisões, cada uma substituindo a anterior, com o motivo da troca">
+</picture>
+
+## Saiba o que falta
+
+O mapa mostra quais partes do produto têm decisão vigente e lista o que precisa de alguém: decisões
+contestadas, porquês pendentes, aprovações atrasadas e features que os agentes usam sem decisão nova.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-pt-dark.webp">
+  <img src="docs/images/map-pt-light.webp" alt="Mapa das features por área, ao lado da lista do que falta">
+</picture>
 
 ## Experimentar
 

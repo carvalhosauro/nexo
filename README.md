@@ -1,9 +1,27 @@
-# Nexo
+<div align="center">
 
-[Português](README.pt-BR.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.png">
+  <img src="docs/images/logo-light.png" alt="Nexo" width="220">
+</picture>
 
-Nexo keeps the history behind your team's product decisions. See what changed, who approved it
-and **why**, even weeks after a feature shipped.
+<h1>Every decision has a story.</h1>
+
+Nexo keeps the history behind your team's product decisions: what changed, who approved it<br>
+and <b>why</b>, even weeks after a feature shipped. Open source and self-hosted.
+
+[Try it](#try-it) · [Run it for your team](#run-it-for-your-team) · [Connect the agents](#connect-the-agents) · [Português](README.pt-BR.md)
+
+<a href="https://github.com/carvalhosauro/nexo/actions/workflows/ci.yml"><img src="https://github.com/carvalhosauro/nexo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+
+</div>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/decision-en-dark.webp">
+  <img src="docs/images/decision-en-light.webp" alt="A decision in Nexo: what applied before, what applies now, the reason, the discarded options and who approved it">
+</picture>
+
+## What it does
 
 - **Recorded while you build.** A plugin for Claude Code and Claude Desktop looks decisions up before
   the agent changes a feature, warns about conflicts and proposes what to record.
@@ -20,7 +38,24 @@ and **why**, even weeks after a feature shipped.
 One server per organization, self-hosted. No language model runs on the server. Search uses words and
 a small local embedding model, so no text is sent to another service.
 
-[Preview the workspace](docs/images/nexo-dark.png) · [Design guide](DESIGN.md)
+## See how you got here
+
+Every feature has its own timeline: each choice, how long it lasted and the reason it changed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/story-en-dark.webp">
+  <img src="docs/images/story-en-light.webp" alt="Timeline of the Coupons feature: three decisions, each replacing the one before, with the reason for the change">
+</picture>
+
+## Know what is missing
+
+The map shows which parts of the product have decisions in force, and lists what needs someone: contested
+decisions, missing reasons, late approvals and features agents use without a recent decision.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-en-dark.webp">
+  <img src="docs/images/map-en-light.webp" alt="Map of the features by area, beside the list of what is missing">
+</picture>
 
 ## Try it
 
@@ -126,7 +161,8 @@ bun run dev
 `bun test` runs everything against a real Postgres in Docker; `bun run test:fast` reuses the development
 one. After changing `src/cli`, run `bun run build:cli` and commit `plugin/dist/cli.mjs`.
 
-The checks every change goes through, and the tools they need, are in [AGENTS.md](AGENTS.md).
+The checks every change goes through, and the tools they need, are in [AGENTS.md](AGENTS.md). The look is
+described in the [design guide](DESIGN.md).
 
 ## License
 
