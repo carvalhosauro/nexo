@@ -23,7 +23,7 @@ function Frame({ view, title, children }: { view: View; title: Key; children?: u
     <Layout view={view} title={t(title)}>
       <nav class="tabs" aria-label={t('nav.admin')}>
         {tabs.map(([href, key]) => (
-          <a href={href} aria-current={view.path === href ? 'page' : undefined}>
+          <a href={href} aria-current={view.path.startsWith(href) ? 'page' : undefined}>
             {t(key)}
           </a>
         ))}

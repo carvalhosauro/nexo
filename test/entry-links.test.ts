@@ -58,6 +58,7 @@ test('each invited person gets their own link, shown once', async () => {
   expect(sent.headers.get('cache-control')).toBe('no-store');
   const page = await sent.text();
   expect(page.match(/\/enter\/[\w-]{43}/g)).toHaveLength(2);
+  expect(page).toContain('<a href="/admin/people" aria-current="page"');
   expect(await (await web.get('/admin/people')).text()).not.toContain('/enter/');
   const url = linkIn(page);
   // Not 'no-referrer': browsers would then hide where the form came from, and it would be refused.

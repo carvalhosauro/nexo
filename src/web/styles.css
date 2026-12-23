@@ -3466,6 +3466,14 @@
     justify-content: end;
     gap: 0.5rem;
   }
+  /* On a phone the name needs the width, so the actions go below it. */
+  @media (max-width: 42rem) {
+    .person .person-actions {
+      grid-column: 1 / -1;
+      justify-content: start;
+      padding-left: 3.125rem;
+    }
+  }
   .entries {
     margin-block: 1rem 2rem;
     padding: 1.25rem;
