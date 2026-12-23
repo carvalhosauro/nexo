@@ -11,11 +11,12 @@ import { people } from '../db/schema';
 
 import { myQueue } from '../decisions/lists';
 import { searchDecisions } from '../decisions/search';
+import { activityByMonth, cardDetails, statusCounts } from '../decisions/stats';
 import { DomainError } from '../decisions/types';
 import type { Deps } from '../deps';
 import { STATUS } from '../http/status';
 import { translateError } from '../i18n';
-import { firstSteps } from '../people';
+import { firstSteps, type Person } from '../people';
 import { listContext } from '../taxonomy';
 import { adminRoutes } from './admin';
 import {
@@ -28,7 +29,7 @@ import {
 } from './auth';
 import { decisionRoutes } from './decision-routes';
 import { formRoutes } from './form-routes';
-import { document, Layout, makeView, STATUSES } from './layout';
+import { document, Layout, makeView, STATUSES, type View } from './layout';
 import { overviewRoutes } from './overview';
 import { QueuePage } from './queue';
 import { field, form, optionalId } from './request';
@@ -100,6 +101,18 @@ export function webRoutes(deps: Deps): Hono {
   const web = new Hono<WebVars>();
   web.use(requireSession(deps));
 
+  /** What the home page draws about the product as a whole. */
+  async function productNumbers() {
+    const [counts, activity] = await Promise.all([
+      statusCounts(db),
+      activityByMonth(db, new Date(), env.timezone),
+    ]);
+    return { counts, months: activity.of() };
+  }
+
+  const starterFor = async (view: View, me: Person) =>
+    !me.welcomedAt && <Starter view={view} env={env} steps={await firstSteps(db, me)} />;
+
   web.get('/', async (c) => {
     const filters = filterSchema.parse(c.req.query());
     const { q, area, feature, status, person } = filters;
@@ -113,17 +126,28 @@ export function webRoutes(deps: Deps): Hono {
         ...(status ? { status: [status] } : {}),
       }),
     ]);
-    const me = c.get('person');
+    const asked = Object.values(filters).some(Boolean);
+    const numbers = !asked && found.length > 0 ? await productNumbers() : null;
+    const listed = found.map((d) => d.number);
+    const cards = await cardDetails(db, listed, env.timezone);
     const view = c.get('view');
-    const starter = !me.welcomedAt && (
-      <Starter view={view} env={env} steps={await firstSteps(db, me)} />
+    const starter = await starterFor(view, c.get('person'));
+    return c.html(
+      document(<SearchPage {...{ view, filters, context, found, cards, numbers, starter }} />),
     );
-    return c.html(document(<SearchPage {...{ view, filters, context, found, starter }} />));
   });
 
   web.get('/queue', async (c) => {
     const queue = await myQueue(db, c.get('person').id);
-    return c.html(document(<QueuePage view={c.get('view')} queue={queue} />));
+    const listed = [
+      ...queue.approve,
+      ...queue.acknowledge,
+      ...queue.rationale,
+      ...queue.retire.map((r) => r.successor ?? r.decision),
+    ].map((d) => d.number);
+    const cards = await cardDetails(db, listed, env.timezone);
+    const props = { view: c.get('view'), queue, cards, now: new Date() };
+    return c.html(document(<QueuePage {...props} />));
   });
 
   web.route('/', formRoutes(deps));

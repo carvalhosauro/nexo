@@ -143,6 +143,28 @@ for (const button of document.querySelectorAll('[data-copy]')) {
   });
 }
 
+// Finds people by name while tagging. Whoever is already tagged stays in sight.
+const plain = (text) => text.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+for (const field of document.querySelectorAll('[data-find]')) {
+  field.hidden = false;
+  const tags = [...field.parentElement.querySelectorAll('.tag')];
+  field.addEventListener('input', () => {
+    const wanted = plain(field.value.replace(/^@/, ''));
+    for (const tag of tags) {
+      tag.hidden = !tag.querySelector('input').checked && !plain(tag.textContent).includes(wanted);
+    }
+  });
+  field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    const found = tags.find((tag) => !tag.hidden && !tag.querySelector('input').checked);
+    if (!field.value.trim() || !found) return;
+    found.querySelector('input').click();
+    field.value = '';
+    field.dispatchEvent(new Event('input'));
+  });
+}
+
 const theme = document.querySelector('.theme');
 if (theme) {
   theme.hidden = false;

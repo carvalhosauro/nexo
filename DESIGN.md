@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-Active · 2026-12-22. Covers sign-in, decisions, features, timeline, coverage map, review queue,
+Active · 2026-12-23. Covers sign-in, first steps, access profiles, decisions, features, timeline, coverage map, review queue,
 editing and administration.
 The product model comes from README.pt-BR.md, src/web/routes.tsx and src/decisions/read.ts.
 Existing behavior is documented in test/web-read.test.ts, test/web-write.test.ts and src/web/app.js.
@@ -24,18 +24,22 @@ surfaces and retain decision-tracker as the integration identifier.
 
 Make it fast to find a decision, understand whether it applies and act on a request.
 Success means a reader can see status, open the source and get back to the list, and a reviewer
-can tell which version needs attention. Avoid distracting metrics and decorative content in work views.
+can tell which version needs attention. Every chart answers a question and leads somewhere:
+how the decisions split, when they were made, how much of an area is recorded.
 
 ## Personas and jobs
 
 Product and engineering teams look up prior choices during development. Reviewers approve or
-contest exact revisions, often on a phone. Administrators organize features and access.
+contest exact revisions, often on a phone. Readers look up and answer when asked. Managers
+organize areas, features and invitations. Administrators also decide who can do what.
 
 ## Information architecture
 
 Use a persistent workspace sidebar on desktop and compact labeled navigation on mobile.
 Keep decisions at /, features at /features, their map at /features/map, recent changes at /timeline,
-pending work at /queue and creation at /new. A feature at /f/:id shows its own timeline. Expose /admin only to admins.
+pending work at /queue and creation at /new. A feature at /f/:id shows its own timeline. Show /admin to managers
+and administrators, and never show an action the profile does not allow. /welcome is where a first
+sign-in lands; it stays in the account menu.
 Group language and sign-out with the current account. Keep filters in shareable URLs.
 Lead detail pages with status, title, choice and rationale, then participants and history.
 
@@ -67,6 +71,17 @@ distinct symbols and words.
 src/web/styles.css owns tokens and responsive rules. Layout owns navigation, branding and the
 account menu. Reuse DecisionCard, StatusBadge, Select, Flash, Pop and existing form controls.
 Search groups the query, filters and result count. Preserve plain form submission.
+
+## Charts and people
+
+src/web/charts.tsx draws SVG on the server, without scripts. Filled marks use the --fill tokens, checked
+for color blindness on both surfaces; status colors keep their icon and word in the legend. Columns are
+one hue, with the current month stronger, and only the highest and the current one carry a number. The
+same figures are in the accessible name. Charts leave the home page during a search.
+
+A person is a circle with initials plus the name: the color only helps to tell them apart. On a decision,
+each person shows what they did or still owe. People are tagged with chips; typing narrows them, and
+whoever is tagged stays in sight. First steps are read from what happened, never ticked by hand.
 
 ## Coverage map
 

@@ -74,7 +74,7 @@ test('a decision shows before, now, why, sources and who was aware', async () =>
     'Cashback médio de 8%',
     'se somar os dois, a gente paga para vender',
     'Beto',
-    'falta: Duda',
+    'Duda ainda não viu',
     'Cashback em carteira',
     'registrou e aprovou',
   ]) {

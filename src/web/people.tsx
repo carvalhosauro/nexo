@@ -161,7 +161,7 @@ export function PeopleList(props: {
       <ul class="tally">
         {ROLES.map((role) => (
           <li>
-            <strong>{active.filter((p) => p.role === role).length}</strong> {t(`role.${role}`)}
+            {t(`role.${role}`)} <strong>{active.filter((p) => p.role === role).length}</strong>
           </li>
         ))}
       </ul>

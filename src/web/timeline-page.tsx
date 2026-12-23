@@ -1,8 +1,10 @@
+import type { MonthCount } from '../decisions/stats';
 import type { ProductEntry } from '../decisions/timeline';
 import type { Context } from '../taxonomy';
+import { MonthBars } from './charts';
 import { Icon } from './icon';
 import { Layout, type View } from './layout';
-import { calendar, LastDecision, Select, SetupArea } from './parts';
+import { calendar, LastDecision, Picker, Select, SetupArea } from './parts';
 import { Timeline } from './timeline';
 
 type Filters = { area?: number | undefined; feature?: number | undefined };
@@ -62,8 +64,9 @@ export function TimelinePage(props: {
   next: string | null;
   last: string | null;
   now: Date;
+  months: MonthCount[];
 }) {
-  const { view, filters, context, entries, next, last, now } = props;
+  const { view, filters, context, entries, next, last, now, months } = props;
   const { t } = view;
   const filtered = Boolean(filters.area || filters.feature);
   return (
@@ -77,12 +80,14 @@ export function TimelinePage(props: {
       ) : (
         <Narrow view={view} filters={filters} context={context} />
       )}
+      <Picker view={view} />
       {filtered && (
         <p class="meta timeline-last">
           {last && <LastDecision view={view} date={last} now={now} />}
           <a href="/timeline">{t('search.clear')}</a>
         </p>
       )}
+      {entries.length > 0 && <MonthBars view={view} months={months} />}
       {context.areas.length > 0 && entries.length === 0 && (
         <section class="empty">
           <Icon name="history" />

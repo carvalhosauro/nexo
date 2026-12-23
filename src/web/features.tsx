@@ -1,25 +1,28 @@
 import { type FeatureCoverage, newest } from '../decisions/coverage';
+import type { MonthCount } from '../decisions/stats';
+import { CoverageBar, Spark } from './charts';
 import { Icon } from './icon';
 import { Layout, may, type View } from './layout';
 import { ActivityNote, HealthBadge, LastDecision, SetupArea } from './parts';
 
-type Props = { view: View; features: FeatureCoverage[]; now: Date };
+type Months = Map<number, MonthCount[]>;
+type Props = { view: View; features: FeatureCoverage[]; now: Date; months: Months };
 
 function FeatureRow({
   view,
   feature: f,
   now,
-}: {
-  view: View;
-  feature: FeatureCoverage;
-  now: Date;
-}) {
+  months,
+}: Omit<Props, 'features'> & { feature: FeatureCoverage }) {
+  const mine = months.get(f.id) ?? [];
+  const max = Math.max(...[...months.values()].flat().map((m) => m.count));
   return (
     <li class="row">
       <div class="row-head">
         <a class="row-title" href={`/f/${f.id}`}>
           {f.name}
         </a>
+        {f.decisions > 0 && <Spark months={mine} max={max} />}
         <HealthBadge view={view} health={f.health} />
       </div>
       {(f.decisions > 0 || f.activity) && (
@@ -37,12 +40,13 @@ function FeatureRow({
   );
 }
 
-function AreaSection({ view, features, now }: Props) {
+function AreaSection({ view, features, now, months }: Props) {
   const last = newest(features);
   return (
     <section>
       <div class="area-heading">
         <h2>{features[0]?.area}</h2>
+        <CoverageBar view={view} features={features} />
         {last && (
           <p class="meta">
             <LastDecision view={view} date={last} now={now} />
@@ -51,7 +55,7 @@ function AreaSection({ view, features, now }: Props) {
       </div>
       <ul class="rows">
         {features.map((feature) => (
-          <FeatureRow {...{ view, feature, now }} />
+          <FeatureRow {...{ view, feature, now, months }} />
         ))}
       </ul>
     </section>
@@ -107,12 +111,16 @@ export function FeaturesFrame(props: {
   );
 }
 
-export function FeaturesPage({ view, features, hasAreas, now }: Props & { hasAreas: boolean }) {
+export function FeaturesPage(props: Props & { hasAreas: boolean }) {
+  const { view, features, hasAreas, now, months } = props;
   const areas = [...new Set(features.map((f) => f.areaId))];
   return (
     <FeaturesFrame view={view} hasAreas={hasAreas} hasFeatures={features.length > 0}>
       {areas.map((id) => (
-        <AreaSection view={view} now={now} features={features.filter((f) => f.areaId === id)} />
+        <AreaSection
+          {...{ view, now, months }}
+          features={features.filter((f) => f.areaId === id)}
+        />
       ))}
     </FeaturesFrame>
   );

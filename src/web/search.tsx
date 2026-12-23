@@ -1,7 +1,9 @@
 import type { DecisionSummary } from '../decisions/lists';
 import type { Match } from '../decisions/search';
+import type { CardDetails, MonthCount, StatusCounts } from '../decisions/stats';
 import type { Status } from '../decisions/types';
 import type { Context } from '../taxonomy';
+import { MonthBars, StatusSplit } from './charts';
 import { Icon } from './icon';
 import { Layout, may, STATUSES, type View } from './layout';
 import { DecisionCard, Picker, RowMenu, Select, SetupArea } from './parts';
@@ -103,7 +105,10 @@ function Nothing({ view, filters, asked }: { view: View; filters: Filters; asked
   );
 }
 
-function Results({ view, found, asked }: { view: View; found: Found; asked: boolean }) {
+type Cards = Map<number, CardDetails>;
+
+function Results(props: { view: View; found: Found; asked: boolean; cards: Cards }) {
+  const { view, found, asked, cards } = props;
   const { t } = view;
   return (
     <section>
@@ -115,6 +120,7 @@ function Results({ view, found, asked }: { view: View; found: Found; asked: bool
           <DecisionCard
             view={view}
             d={d}
+            card={cards.get(d.number)}
             note={d.match === 'meaning' ? t('search.byMeaning') : undefined}
           />
         ))}
@@ -129,13 +135,16 @@ export function SearchPage(props: {
   filters: Filters;
   context: Context;
   found: Found;
+  cards: Cards;
+  /** Only without a search: it is about everything. */
+  numbers: { counts: StatusCounts; months: MonthCount[] } | null;
   starter?: unknown;
 }) {
-  const { view, filters, context, found, starter } = props;
+  const { view, filters, context, found, cards, numbers, starter } = props;
   const { t } = view;
   const asked = countOf(filters) > 0 || filters.q !== '';
   const list = () => {
-    if (found.length) return <Results view={view} found={found} asked={asked} />;
+    if (found.length) return <Results {...{ view, found, asked, cards }} />;
     if (!context.areas.length) return <SetupArea view={view} />;
     return <Nothing view={view} filters={filters} asked={asked} />;
   };
@@ -163,6 +172,12 @@ export function SearchPage(props: {
         </form>
       </search>
       <Picker view={view} />
+      {numbers && (
+        <div class="overview">
+          <StatusSplit view={view} counts={numbers.counts} />
+          <MonthBars view={view} months={numbers.months} />
+        </div>
+      )}
       {list()}
     </Layout>
   );

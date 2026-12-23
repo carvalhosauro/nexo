@@ -1,5 +1,6 @@
 import type { Key } from '../i18n';
 import type { Context } from '../taxonomy';
+import { Avatar } from './avatar';
 import type { FormValues } from './form-values';
 import type { View } from './layout';
 import { Select } from './parts';
@@ -43,18 +44,29 @@ export function PeopleBoxes(props: {
 }) {
   const { view, name, label, hint, people, chosen } = props;
   return (
-    <fieldset>
+    <fieldset class="tagging">
       <legend>{view.t(label)}</legend>
       {hint && <small>{view.t(hint)}</small>}
-      <div class="boxes">
+      {people.length > 8 && (
+        <input
+          type="search"
+          data-find
+          placeholder={view.t('face.find')}
+          aria-label={view.t('face.find')}
+          autocomplete="off"
+          hidden
+        />
+      )}
+      <div class="tags">
         {people.map((p) => (
-          <label class="box">
+          <label class="tag">
             <input
               type="checkbox"
               name={name}
               value={p.id}
               checked={chosen.includes(String(p.id))}
             />
+            <Avatar person={p} />
             <span>{p.name}</span>
           </label>
         ))}

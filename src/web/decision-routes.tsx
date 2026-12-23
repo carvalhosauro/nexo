@@ -19,7 +19,7 @@ import { STATUS } from '../http/status';
 import { type Key, translateError } from '../i18n';
 import { listContext } from '../taxonomy';
 import { abilities } from './abilities';
-import { Tools, YourTurn, YourWork } from './actions';
+import { TagPeople, Tools, YourTurn, YourWork } from './actions';
 import { RedactForm } from './admin';
 import type { WebVars } from './auth';
 import { DecisionPage, HistoryPage } from './decision';
@@ -52,6 +52,7 @@ export function decisionRoutes({ db, env }: Deps): Hono<WebVars> {
           turn={<YourTurn {...props} />}
           work={<YourWork {...props} />}
           tools={<Tools {...props} />}
+          tag={<TagPeople {...props} />}
         />,
       ),
       error ? STATUS[error.code] : 200,
@@ -151,8 +152,15 @@ export function decisionRoutes({ db, env }: Deps): Hono<WebVars> {
       updateMetadata(db, c.get('actor'), n, {
         featureId: chosen(field(f, 'feature'), 'feature'),
         squad: field(f, 'squad'),
-        participantIds: f.getAll('participant').map(Number),
         links: readLinks(f) as MetadataPatch['links'],
+      }),
+    );
+  });
+  web.post('/d/:n/people', async (c) => {
+    const [n, f] = [number(c), await form(c)];
+    return act(c, n, 'done.tagged', async () =>
+      updateMetadata(db, c.get('actor'), n, {
+        participantIds: f.getAll('participant').map(Number),
       }),
     );
   });

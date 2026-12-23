@@ -1,7 +1,9 @@
 import { dayOf } from '../dates';
 import type { FeatureCoverage, Health } from '../decisions/coverage';
 import type { DecisionSummary } from '../decisions/lists';
+import type { CardDetails } from '../decisions/stats';
 import type { Status } from '../decisions/types';
+import { Faces } from './avatar';
 import { Icon } from './icon';
 import { may, type View } from './layout';
 
@@ -61,9 +63,11 @@ export function DecisionCard({
   d,
   note,
   action,
+  card,
 }: {
   view: View;
   d: DecisionSummary;
+  card?: CardDetails | undefined;
   note?: string | undefined;
   action?: unknown;
 }) {
@@ -100,6 +104,12 @@ export function DecisionCard({
         )}
         {note && <span>{note}</span>}
         {action}
+        {card && (
+          <span class="card-end">
+            <time datetime={card.date}>{calendar(view, card.date, card.precision)}</time>
+            <Faces view={view} people={card.people} />
+          </span>
+        )}
       </p>
     </li>
   );

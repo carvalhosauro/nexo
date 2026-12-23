@@ -274,49 +274,55 @@ function Sheet(props: FormProps) {
       >
         {v.base && <input type="hidden" name="base" value={v.base} />}
         {similar && <input type="hidden" name="checked" value="1" />}
-        <Select
-          name="feature"
-          label={t('form.feature')}
-          value={v.feature}
-          empty={t('form.choose')}
-          options={featureOptions(context)}
-        />
-        <NewFeature view={view} values={v} context={context} similar={similarFeatures} />
-        <Text view={view} name="title" label="form.title" value={v.title} required max={300} />
-        <Text
-          view={view}
-          name="choice"
-          label="form.choice"
-          hint="form.choiceHint"
-          value={v.choice}
-          long
-        />
-        <Text
-          view={view}
-          name="rationale"
-          label="form.rationale"
-          hint="form.rationaleHint"
-          value={v.rationale}
-          long
-        />
-        <Text view={view} name="before" label="form.before" value={v.before} long />
-        <PeopleBoxes
-          view={view}
-          name="approver"
-          label="form.approvers"
-          hint="form.approversHint"
-          people={context.people}
-          chosen={v.approvers}
-        />
-        <PeopleBoxes
-          view={view}
-          name="participant"
-          label="form.participants"
-          hint="form.participantsHint"
-          people={context.people}
-          chosen={v.participants}
-        />
-        <DecidedBy view={view} values={v} people={context.people} />
+        <section class="group">
+          <h2>{t('form.what')}</h2>
+          <Select
+            name="feature"
+            label={t('form.feature')}
+            value={v.feature}
+            empty={t('form.choose')}
+            options={featureOptions(context)}
+          />
+          <NewFeature view={view} values={v} context={context} similar={similarFeatures} />
+          <Text view={view} name="title" label="form.title" value={v.title} required max={300} />
+          <Text
+            view={view}
+            name="choice"
+            label="form.choice"
+            hint="form.choiceHint"
+            value={v.choice}
+            long
+          />
+          <Text
+            view={view}
+            name="rationale"
+            label="form.rationale"
+            hint="form.rationaleHint"
+            value={v.rationale}
+            long
+          />
+          <Text view={view} name="before" label="form.before" value={v.before} long />
+        </section>
+        <section class="group">
+          <h2>{t('form.who')}</h2>
+          <PeopleBoxes
+            view={view}
+            name="approver"
+            label="form.approvers"
+            hint="form.approversHint"
+            people={context.people}
+            chosen={v.approvers}
+          />
+          <PeopleBoxes
+            view={view}
+            name="participant"
+            label="form.participants"
+            hint="form.participantsHint"
+            people={context.people}
+            chosen={v.participants}
+          />
+          <DecidedBy view={view} values={v} people={context.people} />
+        </section>
         <Extras view={view} values={v} />
         <div class="submit">
           <button type="submit">{t(similar ? 'form.saveAnyway' : 'form.save')}</button>

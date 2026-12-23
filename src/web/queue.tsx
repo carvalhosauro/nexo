@@ -1,10 +1,28 @@
 import { type DecisionSummary, onlyRationale, type Queue } from '../decisions/lists';
+import type { CardDetails } from '../decisions/stats';
 import type { Key } from '../i18n';
 import { Icon } from './icon';
 import { Layout, type View } from './layout';
-import { DecisionCard, Flash, RowMenu } from './parts';
+import { ago, DecisionCard, Flash, RowMenu } from './parts';
 
-export function QueuePage({ view, queue }: { view: View; queue: Queue }) {
+type Cards = Map<number, CardDetails>;
+
+/** How long it waits, and the way to answer it. */
+function Answer(props: { view: View; card: CardDetails | undefined; now: Date }) {
+  const { view, card, now } = props;
+  return (
+    <>
+      {card && <span>{view.t('queue.since', { ago: ago(view, card.since, now) })}</span>}
+      {/* The whole line is the link. */}
+      <span class="answer">
+        {view.t('queue.answer')} <Icon name="arrow" />
+      </span>
+    </>
+  );
+}
+
+export function QueuePage(props: { view: View; queue: Queue; cards: Cards; now: Date }) {
+  const { view, queue, cards, now } = props;
   const { t } = view;
   const section = (title: Key, items: { d: DecisionSummary; note?: string }[]) =>
     items.length > 0 && (
@@ -14,7 +32,12 @@ export function QueuePage({ view, queue }: { view: View; queue: Queue }) {
         </h2>
         <ul class="rows">
           {items.map(({ d, note }) => (
-            <DecisionCard view={view} d={d} note={note} />
+            <DecisionCard
+              view={view}
+              d={d}
+              note={note}
+              action={<Answer {...{ view, now }} card={cards.get(d.number)} />}
+            />
           ))}
         </ul>
       </section>

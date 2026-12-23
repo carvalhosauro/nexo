@@ -307,9 +307,10 @@ export async function updateMetadata(
   assertRole(actor, 'member');
   const patch = parse(metadataSchema, raw);
   return db.transaction(async (tx) => {
-    await lock(tx, number);
-    // Someone looked at it again, so the "base changed" warning is answered.
-    const set: Partial<DecisionRow> = { reviewNeeded: false };
+    const row = await lock(tx, number);
+    // Someone looked at it again, so the "base changed" warning is answered. Not by tagging people.
+    const onlyPeople = Object.keys(raw).join() === 'participantIds';
+    const set: Partial<DecisionRow> = { reviewNeeded: onlyPeople && row.reviewNeeded };
     if (patch.featureId) set.featureId = await liveFeature(tx, patch.featureId);
     if (patch.squad !== undefined) set.squad = patch.squad || null;
     await tx.update(decisions).set(set).where(eq(decisions.id, number));

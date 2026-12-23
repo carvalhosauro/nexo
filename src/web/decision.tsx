@@ -1,4 +1,5 @@
 import type { DecisionView, RevisionView } from '../decisions/read';
+import { People } from './faces';
 import { Icon } from './icon';
 import { Layout, type View } from './layout';
 import { calendar, day, Flash, Picker, Prose, SafeLink, StatusBadge } from './parts';
@@ -118,15 +119,16 @@ export function Substance({ view, d, r }: Props & { r: RevisionView }) {
           </Written>
         </div>
       </div>
+      <div class="why">
+        <h2>{t('decision.why')}</h2>
+        <Written view={view} r={r} field="rationale">
+          <p class="pending">
+            <strong>{t('decision.whyPending')}</strong>
+            {names && <span> {t('decision.whoAnswers', { names })}</span>}
+          </p>
+        </Written>
+      </div>
       <dl class="facts">
-        <Fact label={t('decision.why')}>
-          <Written view={view} r={r} field="rationale">
-            <p class="pending">
-              <strong>{t('decision.whyPending')}</strong>
-              {names && <span> {t('decision.whoAnswers', { names })}</span>}
-            </p>
-          </Written>
-        </Fact>
         {r.options.map((o) => (
           <Fact label={t(o.discarded ? 'decision.discarded' : 'decision.considered')}>
             <Prose>{o.text}</Prose>
@@ -149,46 +151,7 @@ export function Substance({ view, d, r }: Props & { r: RevisionView }) {
   );
 }
 
-function Missing({ view, people }: { view: View; people: { name: string }[] }) {
-  if (!people.length) return null;
-  const names = people.map((p) => p.name).join(', ');
-  const key = people.length > 1 ? 'decision.missingSeveral' : 'decision.missing';
-  return <span class="missing">{view.t(key, { names })}</span>;
-}
-
-/** Who approved and who knows about it, with the answers still missing. */
-function Answers({ view, d }: Props) {
-  const { t } = view;
-  const aware = d.participants.filter((p) => p.seenRevision !== null);
-  const unaware = d.participants.filter((p) => p.seenRevision === null);
-  return (
-    <>
-      {d.approvers.length > 0 && (
-        <Fact label={t('decision.approved')}>
-          {d.current.responses
-            .filter((x) => x.kind === 'approve')
-            .map((x) => (
-              <div>
-                {x.person.name}, {day(view, x.at)}
-                {x.person.id === d.recordedBy.id && (
-                  <span class="soft"> ({t('decision.recordedAndApproved')})</span>
-                )}
-              </div>
-            ))}
-          <Missing view={view} people={d.pendingApprovers} />
-        </Fact>
-      )}
-      {d.participants.length > 0 && (
-        <Fact label={t('decision.aware')}>
-          <div>{aware.map((p) => p.person.name).join(', ') || t('decision.noneYet')}</div>
-          <Missing view={view} people={unaware.map((p) => p.person)} />
-        </Fact>
-      )}
-    </>
-  );
-}
-
-function People({ view, d }: Props) {
+function Record({ view, d }: Props) {
   const { t } = view;
   const { decidedBy, decidedOn } = d.current;
   return (
@@ -197,7 +160,6 @@ function People({ view, d }: Props) {
         {decidedBy ? decidedBy.name : <span class="pending">{t('decision.pending')}</span>}
         {decidedOn && <> · {calendar(view, decidedOn.date, decidedOn.precision)}</>}
       </Fact>
-      <Answers view={view} d={d} />
       <Fact label={t('decision.recorded')}>
         {d.recordedBy.name}, {day(view, d.createdAt)}
         {d.recordedVia === 'agent' && <span class="soft"> ({t('decision.viaAgent')})</span>}
@@ -220,8 +182,9 @@ function People({ view, d }: Props) {
       {d.related.length > 0 && (
         <Fact label={t('decision.related')}>
           {d.related.map((x) => (
-            <div>
-              {t(`decision.${x.kind}.${x.direction}`)} <DecisionLink to={x} />{' '}
+            <div class="related">
+              <span class="soft">{t(`decision.${x.kind}.${x.direction}`)}</span>
+              <DecisionLink to={x} />
               <StatusBadge view={view} status={x.status} />
             </div>
           ))}
@@ -265,7 +228,7 @@ function Heading({ view, d }: Props) {
   );
 }
 
-type Slots = { turn: unknown; work: unknown; tools: unknown; story: unknown };
+type Slots = Record<'turn' | 'work' | 'tools' | 'story' | 'tag', unknown>;
 
 export function DecisionPage({
   view,
@@ -275,6 +238,7 @@ export function DecisionPage({
   work,
   tools,
   story,
+  tag,
 }: Props & Slots & { error?: string }) {
   const { t } = view;
   return (
@@ -302,7 +266,11 @@ export function DecisionPage({
           </div>
           <div class="side">
             {turn}
-            <People view={view} d={d} />
+            <section class="who">
+              <People view={view} d={d} />
+              {tag}
+            </section>
+            <Record view={view} d={d} />
           </div>
         </div>
         {story}

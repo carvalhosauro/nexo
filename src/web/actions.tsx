@@ -160,6 +160,27 @@ export function YourWork({ view, d, old, can }: Props) {
   );
 }
 
+/** Chooses who has to know about this decision. */
+export function TagPeople({ view, d, can, context }: Props) {
+  const { t } = view;
+  if (!can.organize) return null;
+  return (
+    <Pop view={view} id="tag" label={t('face.tag')}>
+      <form class="sheet" method="post" action={`/d/${d.number}/people`}>
+        <PeopleBoxes
+          view={view}
+          name="participant"
+          label="form.participants"
+          hint="face.tagHint"
+          people={context.people}
+          chosen={d.participants.map((p) => String(p.person.id))}
+        />
+        <button type="submit">{t('form.save')}</button>
+      </form>
+    </Pop>
+  );
+}
+
 export function Tools({ view, d, can, context }: Props) {
   const { t } = view;
   const at = (path: string) => `/d/${d.number}/${path}`;
@@ -200,13 +221,6 @@ export function Tools({ view, d, can, context }: Props) {
               options={featureOptions(context)}
             />
             <Text view={view} name="squad" label="decision.squad" value={d.squad ?? ''} max={100} />
-            <PeopleBoxes
-              view={view}
-              name="participant"
-              label="form.participants"
-              people={context.people}
-              chosen={d.participants.map((p) => String(p.person.id))}
-            />
             <LinkRows view={view} links={d.links} />
             <button type="submit">{t('form.save')}</button>
           </form>

@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { coverage, featureLinks, newest } from '../decisions/coverage';
+import { activityByMonth } from '../decisions/stats';
 import { featureTimeline, productTimeline } from '../decisions/timeline';
 import type { Deps } from '../deps';
 import { getFeature, listContext } from '../taxonomy';
@@ -31,9 +32,16 @@ export function overviewRoutes({ db, env }: Deps): Hono<WebVars> {
     return { features, hasAreas: areas.length > 0, now };
   }
 
-  web.get('/features', async (c) =>
-    c.html(document(<FeaturesPage view={c.get('view')} {...(await overview())} />)),
-  );
+  web.get('/features', async (c) => {
+    const [seen, activity] = await Promise.all([
+      overview(),
+      activityByMonth(db, new Date(), env.timezone),
+    ]);
+    const months = new Map(
+      seen.features.map((f) => [f.id, activity.of((x) => x.featureId === f.id)]),
+    );
+    return c.html(document(<FeaturesPage view={c.get('view')} months={months} {...seen} />));
+  });
 
   web.get('/features/map', async (c) => {
     const [seen, links] = await Promise.all([overview(), featureLinks(db)]);
@@ -45,9 +53,10 @@ export function overviewRoutes({ db, env }: Deps): Hono<WebVars> {
     const feature = asked.feature && (await getFeature(db, asked.feature)).id;
     const filters = { area: asked.area, feature };
     const now = new Date();
-    const [context, covered, { entries, next }] = await Promise.all([
+    const [context, covered, activity, { entries, next }] = await Promise.all([
       listContext(db),
       coverage(db, now, env.timezone),
+      activityByMonth(db, now, env.timezone),
       productTimeline(db, {
         timeZone: env.timezone,
         after: asked.after,
@@ -60,7 +69,11 @@ export function overviewRoutes({ db, env }: Deps): Hono<WebVars> {
         (f) => [f.areaId, undefined].includes(asked.area) && [f.id, undefined].includes(feature),
       ),
     );
-    const page = { filters, context, entries, next, last, now };
+    const months = activity.of(
+      (x) =>
+        [x.areaId, undefined].includes(asked.area) && [x.featureId, undefined].includes(feature),
+    );
+    const page = { filters, context, entries, next, last, now, months };
     return c.html(document(<TimelinePage view={c.get('view')} {...page} />));
   });
 
@@ -68,8 +81,16 @@ export function overviewRoutes({ db, env }: Deps): Hono<WebVars> {
     const asked = pathId(c.req.param('id'));
     const feature = await getFeature(db, asked);
     if (feature.id !== asked) return c.redirect(`/f/${feature.id}`);
-    const entries = await featureTimeline(db, feature.id, env.timezone);
-    return c.html(document(<FeaturePage view={c.get('view')} {...{ feature, entries }} />));
+    const now = new Date();
+    const [entries, covered, activity] = await Promise.all([
+      featureTimeline(db, feature.id, env.timezone),
+      coverage(db, now, env.timezone),
+      activityByMonth(db, now, env.timezone),
+    ]);
+    const seen = covered.find((f) => f.id === feature.id);
+    const months = activity.of((x) => x.featureId === feature.id);
+    const page = { feature, entries, seen, months, now };
+    return c.html(document(<FeaturePage view={c.get('view')} {...page} />));
   });
 
   return web;

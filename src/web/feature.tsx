@@ -1,38 +1,87 @@
+import type { FeatureCoverage } from '../decisions/coverage';
+import type { MonthCount } from '../decisions/stats';
 import type { TimelineEntry } from '../decisions/timeline';
+import { MonthBars } from './charts';
+import { Icon } from './icon';
 import { Layout, may, type View } from './layout';
+import { ActivityNote, HealthBadge, LastDecision } from './parts';
 import { Timeline } from './timeline';
+
+type Seen = { view: View; seen: FeatureCoverage; months: MonthCount[]; now: Date };
+
+/** The feature in figures, before its history. */
+function Summary({ view, seen, months, now }: Seen) {
+  const { t } = view;
+  return (
+    <div class="overview">
+      <div class="card">
+        <h2>{t('feature.state')}</h2>
+        <HealthBadge view={view} health={seen.health} />
+        <dl class="figures">
+          <div>
+            <dt>{t('feature.inForce')}</dt>
+            <dd>{seen.inForce}</dd>
+          </div>
+          <div>
+            <dt>{t('feature.total')}</dt>
+            <dd>{seen.decisions}</dd>
+          </div>
+          <div>
+            <dt>{t('feature.gaps')}</dt>
+            <dd>{seen.gaps.length}</dd>
+          </div>
+        </dl>
+        <p class="meta">
+          {seen.lastDecision && <LastDecision view={view} date={seen.lastDecision} now={now} />}
+          {seen.activity && <ActivityNote view={view} activity={seen.activity} />}
+        </p>
+      </div>
+      <MonthBars view={view} months={months} />
+    </div>
+  );
+}
 
 export function FeaturePage(props: {
   view: View;
   feature: { id: number; name: string; area: string; areaId: number };
   entries: TimelineEntry[];
+  seen: FeatureCoverage | undefined;
+  months: MonthCount[];
+  now: Date;
 }) {
-  const { view, feature, entries } = props;
+  const { view, feature, entries, seen, months, now } = props;
   const { t } = view;
   const record = may(view, 'member') && (
     <a class="button" href={`/new?feature=${feature.id}`}>
+      <Icon name="new" />
       {t('search.record')}
     </a>
   );
   return (
     <Layout view={view} title={feature.name}>
-      <header class="heading">
-        <p class="meta">
-          <a href={`/?area=${feature.areaId}`}>{feature.area}</a>
-        </p>
-        <h1>{feature.name}</h1>
+      <header class="heading titled">
+        <div>
+          <p class="meta">
+            <a href={`/?area=${feature.areaId}`}>{feature.area}</a>
+          </p>
+          <h1>{feature.name}</h1>
+        </div>
+        {entries.length > 0 && record}
       </header>
       {entries.length === 0 ? (
         <section class="empty">
+          <Icon name="feature" />
           <h2>{t('feature.empty')}</h2>
           {record}
         </section>
       ) : (
-        <section>
-          <h2>{t('feature.timeline')}</h2>
-          <Timeline view={view} entries={entries} />
-          {record}
-        </section>
+        <>
+          {seen && <Summary {...{ view, seen, months, now }} />}
+          <section>
+            <h2>{t('feature.timeline')}</h2>
+            <Timeline view={view} entries={entries} />
+          </section>
+        </>
       )}
     </Layout>
   );
