@@ -301,7 +301,7 @@ check() {
   else
     report warn "No daily backup from the last two days. Next: docker compose logs backup"
   fi
-  check_disk . "$(docker info --format '{{.DockerRootDir}}')"
+  check_disk "$PWD" "$(docker info --format '{{.DockerRootDir}}')"
   return $failed
 }
 
