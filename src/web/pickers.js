@@ -308,8 +308,29 @@ function setupSwitcher(heading, attach) {
   });
 }
 
+/** Finds a feature by name or area and takes the map to it. */
+function setupJump(button, attach) {
+  const items = Array.from(document.querySelectorAll('.map .node'), ({ dataset }) => ({
+    id: dataset.pop.replace('node-', ''),
+    title: dataset.name,
+    name: dataset.name,
+    sub: dataset.sub,
+    search: `${dataset.name} ${dataset.sub}`,
+  })).sort((a, b) => a.title.localeCompare(b.title));
+  attach({
+    button,
+    label: button.textContent.trim(),
+    items,
+    current: () => null,
+    choose: ({ id }) =>
+      button.closest('.canvas').dispatchEvent(new CustomEvent('goto', { detail: id })),
+  });
+}
+
 if (picker?.showPopover) {
   const attach = searchableList(picker);
+  const jump = document.querySelector('#map-jump');
+  if (jump) setupJump(jump, attach);
   const heading = document.querySelector('h1[data-decision]');
   if (heading) setupSwitcher(heading, attach);
   for (const select of document.querySelectorAll(

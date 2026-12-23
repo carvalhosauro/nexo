@@ -58,7 +58,14 @@ export const STATUSES: Status[] = [
 const versions = new Map<string, string>();
 /** The address changes with the content, so a new release never meets an old style or script. */
 export function asset(
-  name: 'styles.css' | 'app.js' | 'panels.js' | 'pickers.js' | 'icon.svg' | 'layers.svg',
+  name:
+    | 'styles.css'
+    | 'app.js'
+    | 'panels.js'
+    | 'pickers.js'
+    | 'board.js'
+    | 'icon.svg'
+    | 'layers.svg',
 ): string {
   let version = versions.get(name);
   if (!version) {

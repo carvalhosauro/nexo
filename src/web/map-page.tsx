@@ -7,9 +7,9 @@ import {
 } from '../decisions/coverage';
 import { FeaturesFrame } from './features';
 import { Icon } from './icon';
-import type { View } from './layout';
+import { asset, type View } from './layout';
 import { CoverageMap } from './map';
-import { ActivityNote, HealthBadge, LastDecision } from './parts';
+import { ActivityNote, HealthBadge, LastDecision, Picker } from './parts';
 
 type Props = { view: View; features: FeatureCoverage[]; links: FeatureLink[]; now: Date };
 
@@ -41,6 +41,7 @@ function Item({ view, todo }: { view: View; todo: Todo }) {
   );
 }
 
+/** Grouped by what is wrong. One group open at a time keeps the list short. */
 function Todos({ view, features }: { view: View; features: FeatureCoverage[] }) {
   const { t } = view;
   const list = todos(features);
@@ -49,20 +50,20 @@ function Todos({ view, features }: { view: View; features: FeatureCoverage[] }) 
     <section class="todos">
       <h2>{t('todo.title')}</h2>
       {list.length === 0 && <p class="soft">{t('todo.nothing')}</p>}
-      {kinds.map((kind) => {
+      {kinds.map((kind, i) => {
         const own = list.filter((x) => x.kind === kind);
         return (
-          <>
-            <h3 class="list-heading">
-              {t(`todo.${kind}`)} <span>{own.length}</span>
-            </h3>
+          <details name="todo" open={i === 0}>
+            <summary>
+              {t(`todo.${kind}`)} <span class="count">{own.length}</span>
+            </summary>
             {kind === 'unrecorded' && <p class="soft">{t('todo.unrecordedHint')}</p>}
             <ul class="rows">
               {own.map((todo) => (
                 <Item view={view} todo={todo} />
               ))}
             </ul>
-          </>
+          </details>
         );
       })}
     </section>
@@ -126,7 +127,8 @@ function Summary({ view, features, links, now, feature: f }: Props & { feature: 
 function Legend({ view }: { view: View }) {
   const { t } = view;
   return (
-    <div class="legend">
+    <details class="legend">
+      <summary>{t('map.legend')}</summary>
       <p class="meta">
         {HEALTHS.map((health) => (
           <HealthBadge view={view} health={health} />
@@ -135,8 +137,35 @@ function Legend({ view }: { view: View }) {
         <span class="line conflicts_with">{t('map.conflicts')}</span>
       </p>
       <p class="soft">
-        {t('map.size')} {t('map.hint')}
+        {t('map.size')} {t('map.marks')} {t('map.hint')}
       </p>
+    </details>
+  );
+}
+
+/** They need the script, which shows them. */
+function Tools({ view }: { view: View }) {
+  const { t } = view;
+  return (
+    <div class="map-tools" hidden>
+      <button type="button" id="map-jump" class="second">
+        <Icon name="search" />
+        {t('map.jump')}
+      </button>
+      <div class="zoom">
+        <button type="button" data-zoom="out" aria-label={t('map.zoomOut')}>
+          <Icon name="minus" />
+        </button>
+        <button type="button" data-zoom="reset" title={t('map.reset')}>
+          100%
+        </button>
+        <button type="button" data-zoom="in" aria-label={t('map.zoomIn')}>
+          <Icon name="new" />
+        </button>
+        <button type="button" data-zoom="fit" aria-label={t('map.fit')} data-tip={t('map.fit')}>
+          <Icon name="fit" />
+        </button>
+      </div>
     </div>
   );
 }
@@ -147,18 +176,18 @@ export function MapPage(props: Props & { hasAreas: boolean }) {
     <FeaturesFrame view={view} hasAreas={hasAreas} hasFeatures={features.length > 0}>
       <div class="coverage">
         <Todos view={view} features={features} />
-        <details class="map-box" open>
-          <summary>{view.t('map.title')}</summary>
+        {/* It moves on its own, so the keyboard has to reach it. */}
+        <section class="canvas" tabindex={0} aria-label={view.t('map.title')}>
+          <CoverageMap {...{ view, features, links, now }} />
+          <Tools view={view} />
           <Legend view={view} />
-          {/* It scrolls on its own, so the keyboard has to reach it. */}
-          <section class="map-scroll" tabindex={0} aria-label={view.t('map.title')}>
-            <CoverageMap {...{ view, features, links, now }} />
-          </section>
-        </details>
+        </section>
       </div>
       {features.map((feature) => (
         <Summary {...{ view, features, links, now, feature }} />
       ))}
+      <Picker view={view} />
+      <script src={asset('board.js')} defer />
     </FeaturesFrame>
   );
 }

@@ -73,8 +73,10 @@ Search groups the query, filters and result count. Preserve plain form submissio
 The server draws the map as SVG, so it works without scripts and under the strict CSP. A circle grows
 with the number of decisions. Its color, icon and accessible name give the health; an outline alone
 means no decisions, a faded circle means quiet and a thick one means in use without a recent decision.
-Solid lines are dependencies and dashed lines are conflicts. “O que falta” comes first in the page and
-says in text everything that needs work. A click opens a summary; without scripts it opens the feature.
+Solid lines are dependencies and dashed lines are conflicts. The board fills the screen: drag to move,
+Ctrl and wheel or pinch to zoom, arrows, + and - from the keyboard, and “Ir para uma feature” to jump to
+a circle by name. src/web/board.js moves only the viewBox. “O que falta” comes first in the page and says in
+text everything that needs work, in groups that open one at a time. A click opens a summary; without scripts it opens the feature.
 Order comes from ids, so the drawing does not move when a feature is renamed. Never show who
 looked a feature up.
 

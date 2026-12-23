@@ -44,10 +44,16 @@ function groupOf(features: FeatureCoverage[]): Omit<Group, 'x' | 'y'> {
   };
 }
 
+/** Keeps the board wider than tall however many areas there are. */
+function widthFor(features: FeatureCoverage[]): number {
+  const areas = new Set(features.map((f) => f.areaId)).size;
+  return Math.max(1, Math.round(Math.sqrt(areas / 1.5))) * (COLUMNS * CELL.w + 2 * PAD + GAP);
+}
+
 /** Areas side by side, wrapping when a row is full. Order comes from ids, so nothing jumps. */
 export function mapLayout(
   features: FeatureCoverage[],
-  width = 760,
+  width = widthFor(features),
 ): { nodes: Node[]; groups: Group[]; width: number; height: number } {
   const sorted = [...features].sort((a, b) => a.areaId - b.areaId || a.id - b.id);
   const nodes: Node[] = [];
@@ -141,6 +147,8 @@ export function CoverageMap(props: {
               href={`/f/${n.id}`}
               aria-label={nameOf(view, f, now)}
               data-pop={`node-${n.id}`}
+              data-name={f.name}
+              data-sub={`${f.area} · ${view.t(`health.${f.health}`)}`}
               class={`node health-${f.health} ${f.activity ?? ''}`}
             >
               <title>{nameOf(view, f, now)}</title>

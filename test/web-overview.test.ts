@@ -193,11 +193,31 @@ test('a feature that only waits for an approval is not called complete', async (
   const asked = draft({ featureId: f.id, approverIds: [bia.id] });
   const d = await createDecision(fresh, actorOf(bia), asked);
   const page = await (await (await webClient(app, fresh, bia.id)).get('/features/map')).text();
-  const list = page.slice(page.indexOf('<main'), page.indexOf('<details class="map-box"'));
+  const list = page.slice(page.indexOf('<main'), page.indexOf('<section class="canvas"'));
   expect(list).not.toContain('Nada pendente');
   expect(list).toContain('Aguardando aprovação');
   expect(list).toContain(`href="/d/${d.number}"`);
   expect(list).toContain('falta: Bia');
+});
+
+test('the list stays short: one group open at a time, the others folded with a count', async () => {
+  const page = main(await html(member, '/features/map'));
+  const list = page.split('<section class="canvas"')[0] ?? '';
+  const groups = list.match(/<details[^>]*>/g) ?? [];
+  expect(groups.length).toBeGreaterThan(1);
+  expect(groups.filter((g) => g.includes('open'))).toHaveLength(1);
+  expect(groups.every((g) => g.includes('name="todo"'))).toBe(true);
+});
+
+test('the map offers a way to each feature, and what needs a script starts hidden', async () => {
+  const f = await makeFeature(db, { name: 'Gaveta', area: 'Caixa 9' });
+  const page = main(await html(member, '/features/map'));
+  expect(page).toMatch(/<div class="map-tools"[^>]* hidden/);
+  expect(page).toContain('Ir para uma feature');
+  const node = page.split('<a').find((a) => a.includes(`data-pop="node-${f.id}"`));
+  expect(node).toContain('data-name="Gaveta"');
+  expect(node).toContain('data-sub="Caixa 9 · Sem decisão"');
+  expect((await member.get('/board.js')).headers.get('content-type')).toContain('javascript');
 });
 
 test('a hostile or long name is cut in the drawing and whole in the summary', async () => {

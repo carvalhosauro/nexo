@@ -913,20 +913,100 @@
     height: auto;
     font-size: 13px;
   }
-  .map-scroll {
-    overflow-x: auto;
+  /* The board. The script adds .live; without it the drawing just scrolls. */
+  .canvas {
+    position: relative;
+    overflow: auto;
+    order: -1;
+    height: 62dvh;
+    min-height: 22rem;
+    border: 1px solid var(--line);
     border-radius: 10px;
+    background: radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 24px 24px;
   }
-  .map-box summary {
-    font-size: 1.1rem;
-    font-weight: 600;
-    letter-spacing: -0.018em;
+  .canvas.live {
+    overflow: clip;
   }
-  .legend {
-    margin: 0.75rem 0 1rem;
+  .live .map {
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #map-jump,
+  .zoom {
+    position: absolute;
+    top: 0.75rem;
+  }
+  #map-jump {
+    left: 0.75rem;
+  }
+  .zoom {
+    right: 0.75rem;
+  }
+  #map-jump,
+  .zoom,
+  .live .legend {
+    background: var(--paper);
+    border: 1px solid var(--control);
+    border-radius: 9px;
+    box-shadow: var(--lift);
+  }
+  #map-jump {
+    gap: 0.5rem;
+    padding-inline: 0.75rem;
+  }
+  .zoom {
+    display: flex;
+    padding: 2px;
+  }
+  @media (max-width: 32rem) {
+    .zoom {
+      top: auto;
+      bottom: 0.75rem;
+    }
+  }
+  .zoom button {
+    min-width: 2.25rem;
+    min-height: 2.125rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    box-shadow: none;
+    font-size: 0.8125rem;
+  }
+  .zoom [data-zoom="reset"] {
+    min-width: 3.25rem;
+  }
+  .zoom button:hover {
+    background: var(--active);
+    color: var(--link);
+  }
+  .live .legend {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    max-width: min(26rem, calc(100% - 1.5rem));
+    padding: 0 0.75rem;
   }
   .legend .soft {
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    margin-block: 0.5rem 0.75rem;
+  }
+  @keyframes found {
+    from {
+      stroke-width: 14;
+      stroke-opacity: 0.2;
+    }
+  }
+  @media (pointer: coarse) {
+    .zoom button {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
   }
   .map .area {
     fill: var(--rail);
@@ -945,6 +1025,10 @@
     color: var(--soft);
     cursor: pointer;
     outline: 0;
+  }
+  .live.dragging .map,
+  .live.dragging .node {
+    cursor: grabbing;
   }
   .map .health-recorded {
     color: var(--good);
@@ -968,6 +1052,11 @@
   .map .hit {
     fill: transparent;
     rx: 8px;
+  }
+  .map .found .hit {
+    stroke: var(--link);
+    stroke-width: 2;
+    animation: found 0.9s ease-out;
   }
   .map circle {
     fill: color-mix(in srgb, currentColor 16%, var(--paper));
@@ -1024,11 +1113,39 @@
   .line.conflicts_with::before {
     border-top: 2px dashed var(--bad);
   }
-  .todos h2 {
-    margin-top: 0;
+  .todos {
+    margin: 0;
   }
-  .todos .list-heading {
-    margin: 1.5rem 0 0.5rem;
+  .todos h2 {
+    margin: 0;
+    margin-bottom: 0.5rem;
+  }
+  .todos details {
+    border-top: 1px solid var(--line);
+  }
+  .todos summary {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: auto;
+    min-height: 2.75rem;
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+  .todos summary .count {
+    margin-left: auto;
+    color: var(--soft);
+  }
+  .todos details .soft {
+    margin: 0 0 0.5rem;
+    font-size: 0.8125rem;
+  }
+  .todos .row {
+    padding-block: 0.6rem;
+  }
+  .todos .row-title {
+    font-size: 0.875rem;
   }
   .fix {
     display: inline-flex;
@@ -1040,25 +1157,51 @@
     width: 0.9rem;
     height: 0.9rem;
   }
-  @media (min-width: 80rem) {
+  .coverage {
+    display: grid;
+    gap: 1.25rem;
+  }
+  /* A board needs the room: the page fills the screen and only the list scrolls. */
+  @media (min-width: 64rem) and (min-height: 34rem) {
+    main:has(.coverage) {
+      display: flex;
+      flex-direction: column;
+      max-width: none;
+      height: calc(100dvh - 4rem);
+      padding: 1.25rem 1.5rem 1.5rem;
+    }
+    main:has(.coverage) .heading {
+      display: flex;
+      align-items: baseline;
+      gap: 1.25rem;
+      margin-bottom: 0.25rem;
+    }
+    main:has(.coverage) .heading > * {
+      margin: 0;
+    }
+    main:has(.coverage) .heading a {
+      margin-left: auto;
+    }
+    main:has(.coverage) .tabs {
+      margin-bottom: 1rem;
+    }
     .coverage {
-      display: grid;
-      grid-template-columns: 17rem minmax(0, 1fr);
-      gap: 2.5rem;
-      align-items: start;
+      flex: 1;
+      min-height: 0;
+      grid-template-columns: 16.5rem minmax(0, 1fr);
     }
-    .map {
-      max-width: 100%;
+    .todos {
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding-right: 0.5rem;
     }
-    .map-box summary {
-      pointer-events: none;
-      list-style: none;
-      padding: 0;
-      color: inherit;
+    .canvas {
+      order: 0;
+      height: auto;
+      min-height: 0;
     }
   }
 }
-
 @layer workspace {
   .sidebar {
     position: fixed;

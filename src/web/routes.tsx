@@ -78,6 +78,7 @@ export function webRoutes(deps: Deps): Hono {
     ['app.js', 'text/javascript'],
     ['panels.js', 'text/javascript'],
     ['pickers.js', 'text/javascript'],
+    ['board.js', 'text/javascript'],
     ['icon.svg', 'image/svg+xml'],
     ['layers.svg', 'image/svg+xml'],
   ] as const) {

@@ -123,7 +123,8 @@ test('from an imported card to the map', async () => {
     const html = await (await web.get(path)).text();
     return html.slice(html.indexOf('<main'), html.indexOf('</main>'));
   };
-  const missing = async () => (await main('/features/map')).split('<details')[0] ?? '';
+  const missing = async () =>
+    (await main('/features/map')).split('<section class="canvas"')[0] ?? '';
 
   const day = monthsBefore(dayOf(new Date(), 'America/Sao_Paulo'), 8);
   const card = {
