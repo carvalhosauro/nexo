@@ -228,7 +228,7 @@ function Heading({ view, d }: Props) {
   );
 }
 
-type Slots = Record<'turn' | 'work' | 'tools' | 'story' | 'tag', unknown>;
+type Slots = Record<'turn' | 'work' | 'actions' | 'dialogs' | 'story' | 'tag', unknown>;
 
 export function DecisionPage({
   view,
@@ -236,13 +236,19 @@ export function DecisionPage({
   error,
   turn,
   work,
-  tools,
+  actions,
+  dialogs,
   story,
   tag,
 }: Props & Slots & { error?: string }) {
   const { t } = view;
   return (
-    <Layout view={view} title={`D-${d.number} ${d.current.title}`}>
+    <Layout
+      view={view}
+      title={`D-${d.number} ${d.current.title}`}
+      mark={<StatusBadge view={view} status={d.status} />}
+      actions={actions}
+    >
       <article class="decision">
         <Heading view={view} d={d} />
         <Flash view={view} />
@@ -274,7 +280,7 @@ export function DecisionPage({
           </div>
         </div>
         {story}
-        {tools}
+        {dialogs}
         <p>
           <a class="alone" href={`/d/${d.number}/history`}>
             {t('decision.history')}
@@ -288,7 +294,11 @@ export function DecisionPage({
 export function HistoryPage({ view, d, tools }: Props & { tools?: (r: RevisionView) => unknown }) {
   const { t } = view;
   return (
-    <Layout view={view} title={`${t('history.title')} D-${d.number}`}>
+    <Layout
+      view={view}
+      title={`${t('history.title')} D-${d.number}`}
+      mark={<StatusBadge view={view} status={d.status} />}
+    >
       <article class="decision">
         <Heading view={view} d={d} />
         <p>

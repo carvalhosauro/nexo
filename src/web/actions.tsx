@@ -4,7 +4,7 @@ import type { abilities } from './abilities';
 import { Substance } from './decision';
 import { featureOptions, LinkRows, PeopleBoxes, Text } from './fields';
 import type { View } from './layout';
-import { Pop, Select } from './parts';
+import { Dialog, Menu, Pop, Select } from './parts';
 
 type Can = ReturnType<typeof abilities>;
 
@@ -181,12 +181,18 @@ export function TagPeople({ view, d, can, context }: Props) {
   );
 }
 
-export function Tools({ view, d, can, context }: Props) {
+/** What can be done with a decision. It stays in reach while the page scrolls. */
+export function Actions({ view, d, can }: Props) {
   const { t } = view;
   const at = (path: string) => `/d/${d.number}/${path}`;
-  const revocation = d.requests.find((r) => r.kind === 'revoke');
+  const dialogs = [
+    can.approvers && (['approvers', 'action.approvers'] as const),
+    can.organize && (['organize', 'action.organize'] as const),
+    can.organize && (['link', 'action.link'] as const),
+    mayRevoke({ d, can }) && (['revoke', 'action.revoke'] as const),
+  ].filter((x) => x !== false);
   return (
-    <div class="tools">
+    <>
       {can.edit && (
         <a class="button second" href={at('edit')}>
           {t('action.edit')}
@@ -197,8 +203,29 @@ export function Tools({ view, d, can, context }: Props) {
           {t('action.replace')}
         </a>
       )}
+      <Menu label={t('action.more')}>
+        {dialogs.map(([id, label]) => (
+          <button type="button" class={id === 'revoke' ? 'danger' : undefined} popovertarget={id}>
+            {t(label)}
+          </button>
+        ))}
+        <a href={at('history')}>{t('decision.history')}</a>
+      </Menu>
+    </>
+  );
+}
+
+const mayRevoke = ({ d, can }: Pick<Props, 'd' | 'can'>) =>
+  can.replace && !d.requests.some((r) => r.kind === 'revoke');
+
+/** The dialogs those actions open. */
+export function Dialogs({ view, d, can, context }: Props) {
+  const { t } = view;
+  const at = (path: string) => `/d/${d.number}/${path}`;
+  return (
+    <>
       {can.approvers && (
-        <Pop view={view} id="approvers" label={t('action.approvers')}>
+        <Dialog view={view} id="approvers" label={t('action.approvers')}>
           <form class="sheet" method="post" action={at('approvers')}>
             <PeopleBoxes
               view={view}
@@ -209,10 +236,10 @@ export function Tools({ view, d, can, context }: Props) {
             />
             <button type="submit">{t('form.save')}</button>
           </form>
-        </Pop>
+        </Dialog>
       )}
       {can.organize && (
-        <Pop view={view} id="organize" label={t('action.organize')}>
+        <Dialog view={view} id="organize" label={t('action.organize')}>
           <form class="sheet" method="post" action={at('metadata')}>
             <Select
               name="feature"
@@ -224,10 +251,10 @@ export function Tools({ view, d, can, context }: Props) {
             <LinkRows view={view} links={d.links} />
             <button type="submit">{t('form.save')}</button>
           </form>
-        </Pop>
+        </Dialog>
       )}
       {can.organize && (
-        <Pop view={view} id="link" label={t('action.link')}>
+        <Dialog view={view} id="link" label={t('action.link')}>
           <form class="sheet" method="post" action={at('links')}>
             <div class="repeat">
               <Select
@@ -257,10 +284,10 @@ export function Tools({ view, d, can, context }: Props) {
                 </button>
               </form>
             ))}
-        </Pop>
+        </Dialog>
       )}
-      {can.replace && !revocation && (
-        <Pop view={view} id="revoke" label={t('action.revoke')} danger>
+      {mayRevoke({ d, can }) && (
+        <Dialog view={view} id="revoke" label={t('action.revoke')}>
           <form class="sheet" method="post" action={at('revoke')}>
             <Text
               view={view}
@@ -276,8 +303,8 @@ export function Tools({ view, d, can, context }: Props) {
               {t('action.askRevoke')}
             </button>
           </form>
-        </Pop>
+        </Dialog>
       )}
-    </div>
+    </>
   );
 }

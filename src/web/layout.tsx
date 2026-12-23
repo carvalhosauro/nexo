@@ -229,23 +229,43 @@ function Sidebar({ view, person }: Signed) {
   );
 }
 
-function TopBar({ view, title }: { view: View; title: string }) {
-  const { t, path } = view;
+function Crumb({ view, title }: { view: View; title: string }) {
   const status = statusOf(view);
   const place = placeOf(view);
-  const page = path === '/' || title === place.name ? null : title;
-  const sub = status ? t(`status.${status}`) : page;
+  const page = view.path === '/' || title === place.name ? null : title;
+  const sub = status ? view.t(`status.${status}`) : page;
+  return (
+    <div class="crumb">
+      <Icon name={place.icon} />
+      <a href={place.href}>{place.name}</a>
+      {sub && (
+        <>
+          <span aria-hidden="true">/</span>
+          <strong>{sub}</strong>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** What stays at the top while the page scrolls, besides its title. */
+type Pinned = {
+  /** Its state. */
+  mark?: unknown;
+  /** What can be done here. */
+  actions?: unknown;
+  /** The page has its own way to record a decision. */
+  records?: boolean;
+};
+
+function TopBar({ view, title, mark, actions, records }: Pinned & { view: View; title: string }) {
+  const { t, path } = view;
   return (
     <div class="bar">
-      <div class="crumb">
-        <Icon name={place.icon} />
-        <a href={place.href}>{place.name}</a>
-        {sub && (
-          <>
-            <span aria-hidden="true">/</span>
-            <strong>{sub}</strong>
-          </>
-        )}
+      <div class={mark || actions ? 'context pinned' : 'context'}>
+        <Crumb view={view} title={title} />
+        {mark}
+        {actions && <div class="actions">{actions}</div>}
       </div>
       <button
         type="button"
@@ -259,7 +279,7 @@ function TopBar({ view, title }: { view: View; title: string }) {
         <Icon name="moon" />
         <Icon name="sun" />
       </button>
-      {path !== '/new' && may(view, 'member') && (
+      {path !== '/new' && !records && may(view, 'member') && (
         <a class="button create" href="/new">
           <Icon name="new" />
           {t('nav.new')}
@@ -295,10 +315,10 @@ const Confirmation = ({ view: { t } }: { view: View }) => (
   </div>
 );
 
-const Workspace = ({ view, person, title }: Signed & { title: string }) => (
+const Workspace = ({ view, person, ...page }: Signed & Pinned & { title: string }) => (
   <>
     <Sidebar view={view} person={person} />
-    <TopBar view={view} title={title} />
+    <TopBar view={view} {...page} />
     <Feedback view={view} />
     {may(view, 'manager') && <Confirmation view={view} />}
   </>
@@ -308,7 +328,8 @@ export function Layout({
   view,
   title,
   children,
-}: {
+  ...pinned
+}: Pinned & {
   view: View;
   title: string;
   children?: unknown;
@@ -334,7 +355,7 @@ export function Layout({
           {t('nav.skip')}
         </a>
         {person ? (
-          <Workspace view={view} person={person} title={title} />
+          <Workspace view={view} person={person} title={title} {...pinned} />
         ) : (
           view.path !== '/login' && <Brand view={view} />
         )}

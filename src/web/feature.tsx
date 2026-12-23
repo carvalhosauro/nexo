@@ -52,34 +52,43 @@ export function FeaturePage(props: {
   const { view, feature, entries, seen, months, now } = props;
   const { t } = view;
   const record = may(view, 'member') && (
-    <a class="button" href={`/new?feature=${feature.id}`}>
+    <a class="button" href={`/new?feature=${feature.id}`} aria-label={t('search.record')}>
       <Icon name="new" />
-      {t('search.record')}
+      <span class="wide">{t('search.record')}</span>
     </a>
   );
   return (
-    <Layout view={view} title={feature.name}>
-      <header class="heading titled">
-        <div>
-          <p class="meta">
-            <a href={`/?area=${feature.areaId}`}>{feature.area}</a>
-          </p>
-          <h1>{feature.name}</h1>
-        </div>
-        <div class="actions">
+    <Layout
+      view={view}
+      title={feature.name}
+      mark={seen && <HealthBadge view={view} health={seen.health} />}
+      records
+      actions={
+        <>
           {may(view, 'manager') && (
-            <a class="button second" href={`/f/${feature.id}/edit`}>
-              {t('action.edit')}
+            <a
+              class="button second"
+              href={`/f/${feature.id}/edit`}
+              aria-label={t('feature.edit', { name: feature.name })}
+            >
+              <Icon name="edit" />
+              <span class="wide">{t('action.edit')}</span>
             </a>
           )}
-          {entries.length > 0 && record}
-        </div>
+          {record}
+        </>
+      }
+    >
+      <header class="heading">
+        <p class="meta">
+          <a href={`/?area=${feature.areaId}`}>{feature.area}</a>
+        </p>
+        <h1>{feature.name}</h1>
       </header>
       {entries.length === 0 ? (
         <section class="empty">
           <Icon name="feature" />
           <h2>{t('feature.empty')}</h2>
-          {record}
         </section>
       ) : (
         <>

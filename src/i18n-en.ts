@@ -266,6 +266,7 @@ export const en: Record<Key, string> = {
   'action.rationale': 'Do you know why?',
   'action.rationaleHint': 'It stays a suggestion until the approvers confirm.',
   'action.saveRationale': 'Record the reason',
+  'action.more': 'More actions',
   'action.edit': 'Edit',
   'action.replace': 'Replace',
   'action.revoke': 'Revoke',

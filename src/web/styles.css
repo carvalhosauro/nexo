@@ -497,15 +497,6 @@
     background: var(--paper);
     border-top: 1px solid var(--line);
   }
-  .tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    align-items: start;
-    margin-block: 1.5rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid var(--line);
-  }
   .more > summary small {
     color: var(--soft);
   }
@@ -1471,15 +1462,6 @@
     outline: 2px solid var(--link);
     outline-offset: 2px;
   }
-  .tools > .button,
-  .tools > button {
-    border-color: transparent;
-    box-shadow: none;
-    background: none;
-  }
-  .tools > .button.second {
-    border-color: var(--control);
-  }
   @media (max-width: 42rem) {
     .spark {
       display: none;
@@ -1500,7 +1482,6 @@
     padding-inline: 1.25rem;
     border: 1px solid var(--line);
     border-radius: 12px;
-    scroll-margin-top: 5rem;
   }
   .area summary {
     display: flex;
@@ -2055,9 +2036,6 @@
     }
     main:has(.coverage) .heading > * {
       margin: 0;
-    }
-    main:has(.coverage) .heading .actions {
-      margin-left: auto;
     }
     main:has(.coverage) .tabs {
       margin-bottom: 1rem;
@@ -3388,6 +3366,207 @@
   :is(.bar, .steps, .rows).tips-warm:not(.tips-dismissed)
     [data-tip]:is(:hover, :focus-visible)::after {
     transition: opacity 80ms ease var(--tip-warm);
+  }
+}
+
+@layer menus {
+  .menu {
+    position: relative;
+  }
+  .menu > summary {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    min-height: 2.5rem;
+    padding: 0;
+    border-radius: var(--radius);
+    color: var(--ink);
+    list-style: none;
+  }
+  .menu > summary::-webkit-details-marker {
+    display: none;
+  }
+  .menu > summary:hover,
+  .menu[open] > summary {
+    background: var(--raised);
+  }
+  .menu-options {
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    right: 0;
+    display: grid;
+    width: max-content;
+    max-width: calc(100vw - 2rem);
+    padding: 0.375rem;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--paper);
+    box-shadow: var(--lift);
+  }
+  .menu-options > * {
+    display: flex;
+    align-items: center;
+    justify-content: start;
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    box-shadow: none;
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .menu-options > .danger {
+    color: var(--bad);
+  }
+  .menu-options > :hover {
+    background: var(--raised);
+    text-decoration: none;
+  }
+}
+
+/* What keeps its place while a long page scrolls. */
+@layer pinned {
+  body {
+    --top: 4rem;
+  }
+  html {
+    scroll-padding-top: 8.5rem;
+  }
+  .workspace > .bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--paper);
+  }
+  .context {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .context > .status {
+    flex: none;
+  }
+  .context .crumb {
+    margin: 0;
+  }
+  .context .crumb > :not(strong) {
+    flex: none;
+  }
+  .context > .actions {
+    flex: none;
+    flex-wrap: nowrap;
+    align-items: center;
+    margin-left: auto;
+  }
+  main > search {
+    margin-block: 0 0.5rem;
+    padding-block: 0.625rem;
+  }
+  .area > details > summary,
+  .month,
+  .version > h2,
+  main > search:not(:has(.filters[open])) {
+    position: sticky;
+    top: var(--top);
+    z-index: 2;
+    background: var(--paper);
+  }
+  .month,
+  .version > h2 {
+    margin-block: 0 0.5rem;
+    padding-block: 0.875rem 0.625rem;
+  }
+  .area > details > summary {
+    width: 100%;
+    border-radius: 0;
+  }
+  .area-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--paper);
+  }
+  @media (min-width: 55.01rem) {
+    .side {
+      position: sticky;
+      top: calc(var(--top) + 1rem);
+      align-self: start;
+      max-height: calc(100dvh - var(--top) - 2rem);
+      overflow-y: auto;
+    }
+  }
+  /* With little width, the title of the page matters more than where it belongs. */
+  @media (max-width: 72rem) {
+    .crumb:has(strong) > :not(strong),
+    .context:has(.actions) > .status {
+      display: none;
+    }
+  }
+  /* The name scrolls away and the menu stays. The page's own row comes under it. */
+  @media (max-width: 55rem) {
+    body {
+      --top: 3.875rem;
+    }
+    body:has(.context.pinned) {
+      --top: 7.0625rem;
+    }
+    html:has(.context.pinned) {
+      scroll-padding-top: 11rem;
+    }
+    .sidebar {
+      position: sticky;
+      top: -3.65rem;
+      z-index: 4;
+      background: var(--rail);
+    }
+    .workspace > .bar {
+      display: contents;
+    }
+    .context {
+      display: none;
+    }
+    .context.pinned {
+      position: sticky;
+      top: 3.875rem;
+      z-index: 3;
+      display: flex;
+      min-height: 3.25rem;
+      padding: 0.25rem 1.25rem;
+      border-bottom: 1px solid var(--line);
+      background: var(--paper);
+      font-size: 0.875rem;
+    }
+    .context.pinned .crumb {
+      display: flex;
+    }
+    .context .wide {
+      display: none;
+    }
+    .menu > summary,
+    .menu-options > * {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+  /* A phone on its side has no height to spare. */
+  @media (max-height: 30rem) {
+    .workspace > .bar,
+    .context.pinned,
+    .sidebar,
+    .month,
+    .version > h2,
+    .area > details > summary,
+    .area-actions,
+    main > search:not(:has(.filters[open])) {
+      position: relative;
+      top: auto;
+      bottom: auto;
+    }
   }
 }
 

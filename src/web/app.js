@@ -203,20 +203,23 @@ addEventListener('keydown', (event) => {
 });
 
 const account = document.querySelector('.account');
-if (account) {
+for (const menu of document.querySelectorAll('.account, .menu')) {
   addEventListener('click', (event) => {
-    if (!account.contains(event.target)) account.open = false;
+    // The option that was chosen opens something else, so the list steps aside.
+    if (!menu.contains(event.target) || event.target.closest('.menu-options')) menu.open = false;
   });
   addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && account.open) {
-      account.open = false;
-      account.querySelector('summary').focus();
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      menu.querySelector('summary').focus();
     }
   });
 }
 
 /** The list an element belongs to, for moving with the arrow keys. */
 function siblingsOf(el) {
+  const options = el.closest('.menu[open]');
+  if (options) return options.querySelectorAll('.menu-options > *');
   if (el.closest('.account') && account.open) return account.querySelectorAll('button');
   const rowMenu = el.closest('#row-menu');
   if (rowMenu) return rowMenu.querySelectorAll('button, a');

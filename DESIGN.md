@@ -72,6 +72,13 @@ src/web/styles.css owns tokens and responsive rules. Layout owns navigation, bra
 account menu. Reuse DecisionCard, StatusBadge, Select, Flash, Pop and existing form controls.
 Search groups the query, filters and result count. Preserve plain form submission.
 
+## Long pages
+
+The bar at the top never scrolls away: it names the page, shows its state and holds its actions, with the
+less common ones behind “Mais ações”. On a phone the logo scrolls away; the menu stays, with the bar under
+it on pages that have actions. Inside a long page, the heading of the current area, month or version stays
+under the bar, and so does the search. A phone on its side pins nothing. Rules live in the pinned layer.
+
 ## Charts and people
 
 src/web/charts.tsx draws SVG on the server, without scripts. Filled marks use the --fill tokens, checked

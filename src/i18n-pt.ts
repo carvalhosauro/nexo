@@ -265,6 +265,7 @@ export const pt = {
   'action.rationale': 'Você sabe o porquê?',
   'action.rationaleHint': 'Fica como sugestão até os aprovadores confirmarem.',
   'action.saveRationale': 'Registrar porquê',
+  'action.more': 'Mais ações',
   'action.edit': 'Editar',
   'action.replace': 'Substituir',
   'action.revoke': 'Revogar',

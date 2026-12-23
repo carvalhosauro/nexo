@@ -123,3 +123,20 @@ test('the queue says how long each one waits', async () => {
   expect(page).toContain('esperando desde hoje');
   expect(page).toContain('Ler e responder');
 });
+
+test('the actions of a decision are in the bar that stays at the top', async () => {
+  const d = await record({ title: 'Barra fixa' });
+  await approve(db, actorOf(ana), d.number, d.revisionId);
+  const page = await html(`/d/${d.number}`);
+  const bar = /<div class="bar">[\s\S]*?<main/.exec(page)?.[0] ?? '';
+  expect(bar).toContain('Barra fixa');
+  expect(bar).toContain('Vigente');
+  expect(bar).toContain(`href="/d/${d.number}/supersede"`);
+  // Every option opens a dialog that exists on the page.
+  const targets = [...bar.matchAll(/popovertarget="([^"]+)"/g)].map((m) => m[1]);
+  expect(targets).toEqual(
+    ['approvers', 'organize', 'link', 'revoke'].filter((x) => targets.includes(x)),
+  );
+  expect(targets).toContain('revoke');
+  for (const id of targets) expect(page).toContain(`id="${id}" class="pop"`);
+});

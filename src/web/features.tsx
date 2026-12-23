@@ -145,23 +145,21 @@ export function FeaturesFrame(props: {
     ['/features', 'features.list'],
     ['/features/map', 'features.map'],
   ] as const;
+  const add = hasAreas && may(view, 'manager') && (
+    <Pop
+      view={view}
+      id="new-area"
+      label={t('area.new')}
+      trigger={<NewLabel text={t('area.new')} />}
+    >
+      <NewAreas view={view} />
+    </Pop>
+  );
   return (
-    <Layout view={view} title={t('nav.features')}>
+    <Layout view={view} title={t('nav.features')} actions={add}>
       <header class="heading titled">
         <h1>{t('nav.features')}</h1>
         <p class="soft">{t('features.hint')}</p>
-        {hasAreas && may(view, 'manager') && (
-          <div class="actions">
-            <Pop
-              view={view}
-              id="new-area"
-              label={t('area.new')}
-              trigger={<NewLabel text={t('area.new')} />}
-            >
-              <NewAreas view={view} />
-            </Pop>
-          </div>
-        )}
       </header>
       <Flash view={view} />
       {!hasFeatures && <HowItFits view={view} />}

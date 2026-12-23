@@ -93,7 +93,7 @@ test('areas and features are organized from the list itself', async () => {
   await admin.post('/areas', { names: 'Balcão, Cozinha\nEstoque' });
   const areas = (await listContext(db)).areas.map((a) => a.name);
   expect(areas).toEqual(expect.arrayContaining(['Balcão', 'Cozinha', 'Estoque']));
-  const vazia = main(await html(member, '/features'));
+  const vazia = await html(member, '/features');
   expect(vazia).toContain('Balcão');
   expect(vazia).toContain('Nenhuma feature nesta área ainda.');
   expect(vazia).toContain('Nova feature em Balcão');
@@ -110,7 +110,7 @@ test('areas and features are organized from the list itself', async () => {
   const same = await member.post('/features', { area: id, name: 'Senha de Espera' });
   expect(await same.text()).not.toContain('criar mesmo assim');
 
-  const list = main(await html(admin, '/features'));
+  const list = await html(admin, '/features');
   expect(list).toContain('Nova área');
   expect(list).toContain(`href="/f/${featureId}/edit"`);
   const change = { area: id, name: 'Fila' };

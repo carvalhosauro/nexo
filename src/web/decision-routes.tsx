@@ -19,7 +19,7 @@ import { STATUS } from '../http/status';
 import { type Key, translateError } from '../i18n';
 import { listContext } from '../taxonomy';
 import { abilities } from './abilities';
-import { TagPeople, Tools, YourTurn, YourWork } from './actions';
+import { Actions, Dialogs, TagPeople, YourTurn, YourWork } from './actions';
 import { RedactForm } from './admin';
 import type { WebVars } from './auth';
 import { DecisionPage, HistoryPage } from './decision';
@@ -51,7 +51,8 @@ export function decisionRoutes({ db, env }: Deps): Hono<WebVars> {
           story={<Story {...{ view, entries, number: n, feature: d.feature }} />}
           turn={<YourTurn {...props} />}
           work={<YourWork {...props} />}
-          tools={<Tools {...props} />}
+          actions={<Actions {...props} />}
+          dialogs={<Dialogs {...props} />}
           tag={<TagPeople {...props} />}
         />,
       ),

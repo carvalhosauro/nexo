@@ -272,39 +272,54 @@ export const Flash = ({ view }: { view: View }) =>
     </p>
   );
 
-/** A button and the small dialog it opens over the page: a bottom sheet at phone width. */
-export function Pop(props: {
-  view: View;
-  id: string;
-  label: string;
-  danger?: boolean;
+type DialogProps = { view: View; id: string; label: string; children?: unknown };
+
+/** A small dialog over the page: a bottom sheet at phone width. */
+export const Dialog = ({ view, id, label, children }: DialogProps) => (
+  <div popover="auto" id={id} class="pop" role="dialog" aria-label={label}>
+    <div class="pop-head">
+      <h2>{label}</h2>
+      <button type="button" class="plain" popovertarget={id} popovertargetaction="hide">
+        {view.t('form.close')}
+      </button>
+    </div>
+    {children}
+  </div>
+);
+
+/** A button and the dialog it opens. */
+export function Pop({
+  trigger,
+  ...dialog
+}: DialogProps & {
   /** What the button shows, when it is not the label. */
   trigger?: unknown;
-  children?: unknown;
 }) {
-  const { view, id, label, danger, trigger, children } = props;
+  const { id, label } = dialog;
   return (
     <>
       <button
         type="button"
-        class={danger ? 'danger' : 'second'}
+        class="second"
         popovertarget={id}
         aria-label={trigger ? label : undefined}
       >
         {trigger ?? label}
       </button>
-      <div popover="auto" id={id} class="pop" role="dialog" aria-label={label}>
-        <div class="pop-head">
-          <h2>{label}</h2>
-          <button type="button" class="plain" popovertarget={id} popovertargetaction="hide">
-            {view.t('form.close')}
-          </button>
-        </div>
-        {children}
-      </div>
+      <Dialog {...dialog} />
     </>
   );
 }
+
+/** The actions that do not fit beside the main one. */
+export const Menu = ({ label, children }: { label: string; children?: unknown }) => (
+  <details class="menu">
+    <summary aria-label={label} title={label}>
+      <Icon name="more" />
+    </summary>
+    <div class="menu-options">{children}</div>
+  </details>
+);
 
 /** A text to take elsewhere. Without scripts it can still be selected. */
 export const Copy = ({ view: { t }, text }: { view: View; text: string }) => (
