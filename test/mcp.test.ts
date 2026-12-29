@@ -1,6 +1,5 @@
-import { beforeAll, expect, test } from 'bun:test';
-import { mkdtemp, stat } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -15,6 +14,9 @@ import { decisions, sessions } from '../src/db/schema';
 import { approve } from '../src/decisions/respond';
 import { BASE, testApp, webClient } from './http-support';
 import { actorOf, draft, makeFeature, makePerson, testDb } from './support';
+import { removeTempDirs, tempDir } from './temp-dir';
+
+afterAll(removeTempDirs);
 
 let db: Db;
 let app: Hono;
@@ -34,7 +36,7 @@ const viaApp = ((url: string, init?: RequestInit) => app.request(url, init)) as 
 
 /** An agent connected to the MCP server, as Claude would be. */
 async function agent(opts: { signedIn?: boolean; fetch?: typeof fetch; url?: string } = {}) {
-  const file = join(await mkdtemp(join(tmpdir(), 'dt-')), 'sub', 'credentials.json');
+  const file = join(await tempDir(), 'sub', 'credentials.json');
   const store = fileStore(file);
   const url = opts.url ?? BASE;
   let token = '';

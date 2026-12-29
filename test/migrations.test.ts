@@ -1,6 +1,5 @@
-import { expect, test } from 'bun:test';
-import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { afterAll, expect, test } from 'bun:test';
+import { cp, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
@@ -8,6 +7,9 @@ import { migrate as runMigrations } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { connect, migrate } from '../src/db/client';
 import { emptyDb } from './support';
+import { removeTempDirs, tempDir } from './temp-dir';
+
+afterAll(removeTempDirs);
 
 const FOLDER = 'src/db/migrations';
 /** Already applied somewhere. Changing one breaks every server that updates: add a new one. */
@@ -40,7 +42,7 @@ test('released migrations never change', async () => {
 });
 
 test('a server with data from the first version updates and keeps it', async () => {
-  const first = await mkdtemp(join(tmpdir(), 'dt-migrations-'));
+  const first = await tempDir();
   await cp(FOLDER, first, { recursive: true });
   const all = await journal();
   const entries = all.entries.filter((e) => e.tag in RELEASED);

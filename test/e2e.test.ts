@@ -1,7 +1,5 @@
 // The whole story, through the same doors people and agents use.
-import { expect, test } from 'bun:test';
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -17,10 +15,13 @@ import { decisions } from '../src/db/schema';
 import { getDecision } from '../src/decisions/read';
 import { BASE, testApp, webClient } from './http-support';
 import { makeFeature, makePerson, testDb } from './support';
+import { removeTempDirs, tempDir } from './temp-dir';
+
+afterAll(removeTempDirs);
 
 /** The plugin a person's agent uses, talking to the app. */
 async function agentOf(app: Hono, db: Db, personId: number) {
-  const store = fileStore(join(await mkdtemp(join(tmpdir(), 'dt-')), 'credentials.json'));
+  const store = fileStore(join(await tempDir(), 'credentials.json'));
   await store.write({ url: BASE, token: await createSession(db, personId, 'cli') });
   const viaApp = ((url: string, init?: RequestInit) => app.request(url, init)) as typeof fetch;
   const client = new Client({ name: 'e2e', version: '0' });
