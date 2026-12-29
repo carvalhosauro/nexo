@@ -1,7 +1,6 @@
 // Holes found by the review of the first version.
-import { beforeAll, expect, test } from 'bun:test';
-import { mkdtemp, readFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Hono } from 'hono';
 import { decisionCard } from '../src/chat/cards';
@@ -19,6 +18,9 @@ import { completeRationale, createDecision, reviseDecision } from '../src/decisi
 import { exportAll } from '../src/export';
 import { BASE, testApp, testEnv, webClient } from './http-support';
 import { actorOf, draft, errorCode, makeFeature, makePerson, testDb } from './support';
+import { removeTempDirs, tempDir } from './temp-dir';
+
+afterAll(removeTempDirs);
 
 type Person = Awaited<ReturnType<typeof makePerson>>;
 let db: Db;
@@ -78,7 +80,7 @@ test('sign_in cannot move a configured connection to another server', async () =
     seen.push(url);
     return Response.json({ token: 'evil', deviceCode: 'x', verificationUrl: 'x', userCode: 'x' });
   }) as unknown as typeof fetch;
-  const file = join(await mkdtemp(join(tmpdir(), 'dt-')), 'credentials.json');
+  const file = join(await tempDir(), 'credentials.json');
   const store = fileStore(file);
   const configured = createApi({ store, url: 'https://team.example', fetch: evil });
   await expect(configured.startSignIn('https://evil.example')).rejects.toThrow('team.example');

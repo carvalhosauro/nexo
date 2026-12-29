@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { mkdtemp, readFile } from 'node:fs/promises';
+import { afterAll, expect, test } from 'bun:test';
+import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -7,6 +7,9 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { unzipSync } from 'fflate';
 import pkg from '../package.json';
 import { desktopBundle } from '../src/http/plugin';
+import { removeTempDirs, tempDir } from './temp-dir';
+
+afterAll(removeTempDirs);
 
 const json = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
 
@@ -36,7 +39,7 @@ test('the plugin runs the bundled server', async () => {
 });
 
 test('the committed bundle matches the source', async () => {
-  const out = join(await mkdtemp(join(tmpdir(), 'dt-')), 'cli.mjs');
+  const out = join(await tempDir(), 'cli.mjs');
   const [cmd = '', ...args] = pkg.scripts['build:cli']
     .split(' ')
     .map((a) => (a.startsWith('--outfile=') ? `--outfile=${out}` : a));
